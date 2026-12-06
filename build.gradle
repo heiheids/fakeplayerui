@@ -1,0 +1,84 @@
+plugins {
+    id 'fabric-loom' version "${loom_version}"
+    id 'maven-publish'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+repositories {
+    maven { name = 'Aliyun'; url = 'https://maven.aliyun.com/repository/public' }
+    maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
+    mavenCentral()
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    // 26.3 起游戏本体不再混淆，使用恒等映射（与 groundline 工程相同的验证过的做法）
+    mappings loom.layered {
+        mappings(net.fabricmc.loom.api.mappings.layered.spec.FileSpec.createFromFile(
+            file('mappings/identity.tiny'))) {
+            fallbackNamespaces('official', 'named')
+        }
+    }
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    // 按模块引入 fabric-api（不整包引入）：整包里的 fabric-debug-api-v1 自带
+    // classTweaker 文件标注 named 命名空间，与 loom 开发运行时的 official 命名空间
+    // 冲突导致 runServer/runClient 起不来；玩家环境装完整 fabric-api 不受影响。
+    // 版本与实例内 fabric-api 0.166.2+26.3 所含模块一致。
+    modImplementation "net.fabricmc.fabric-api:fabric-key-mapping-api-v1:2.0.8+3434d6d95d"
+    modImplementation "net.fabricmc.fabric-api:fabric-lifecycle-events-v1:4.1.9+ffef5f675d"
+    modImplementation "net.fabricmc.fabric-api:fabric-networking-api-v1:6.4.1+c58129785d"
+    modImplementation "net.fabricmc.fabric-api:fabric-command-api-v2:3.1.2+fcdff87f5d"
+    // carpet 仅编译期引用：代码里只有 CarpetBackend 一处触碰 carpet 类型，
+    // 该类只在检测到 carpet 后才被加载，没装 carpet 也能正常游玩。
+    // jar 从实例 mods/ 复制到工程 libs/，不引入外部下载依赖。
+    modCompileOnly files("libs/carpet-compile.jar")
+    // Mod Menu 仅编译期引用：实现 ModMenuApi 入口点，未安装 Mod Menu 时入口点不加载。
+    modCompileOnly files("libs/modmenu-compile.jar")
+}
+
+processResources {
+    inputs.property 'version', project.version
+    inputs.property 'loader_version', project.loader_version
+    inputs.property 'minecraft_version_range', project.minecraft_version_range
+    inputs.property 'mod_author', project.mod_author
+    inputs.property 'mod_homepage', project.mod_homepage
+    inputs.property 'mod_github', project.mod_github
+    // 模板里有中文（作者名），必须显式指定 UTF-8
+    filteringCharset = 'UTF-8'
+    filesMatching('fabric.mod.json') {
+        expand(
+            version: project.version,
+            loader_version: project.loader_version,
+            minecraft_version_range: project.minecraft_version_range,
+            mod_author: project.mod_author,
+            mod_homepage: project.mod_homepage,
+            mod_github: project.mod_github
+        )
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.encoding = 'UTF-8'
+    it.options.release = project.java_version as Integer
+}
+
+// loom 开发运行时默认命名空间是 official，而 fabric-api 各模块 jar 里的
+// classTweaker/mixin 元数据声明的是 named；恒等映射下两者类名完全一致，
+// 只是元数据命名空间标签对不上。这里强制 loader 用 named 读取模块元数据。
+tasks.configureEach { t ->
+    if (t.name == 'runServer' || t.name == 'runClient') {
+        t.jvmArgs '-Dfabric.defaultModDistributionNamespace=named'
+    }
+}
+
+java {
+    // 26.3 恒等映射没有 intermediary 命名空间，remapSourcesJar 无法工作
+    sourceCompatibility = JavaVersion.toVersion(project.java_version)
+    targetCompatibility = JavaVersion.toVersion(project.java_version)
+}

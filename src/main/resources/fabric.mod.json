@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "id": "fakeplayerui",
+  "version": "${version}",
+  "name": "Fake Player UI",
+  "description": "假人UI：全图形化控制假人（兼容 Carpet / 内置复刻）——创建、传送移动、朝向、左右键执行、模式切换、清空背包、上下线花名册、随游戏登录。\nFake Player UI: fully graphical fake player control (Carpet or builtin replica) - create, teleport move, facing, click actions, game modes, clear inventory, online/offline roster, auto-login on world start. 作者：${mod_author}",
+  "authors": [
+    "${mod_author}"
+  ],
+  "contact": {
+    "homepage": "${mod_homepage}",
+    "sources": "${mod_github}"
+  },
+  "license": "GPL-3.0-or-later",
+  "icon": "assets/fakeplayerui/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.heishan.fakeplayerui.FakePlayerUI"
+    ],
+    "client": [
+      "com.heishan.fakeplayerui.client.FakePlayerUIClient"
+    ],
+    "modmenu": [
+      "com.heishan.fakeplayerui.client.FakePlayerUIModMenu"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "${minecraft_version_range}",
+    "fabric-lifecycle-events-v1": "*",
+    "fabric-networking-api-v1": "*",
+    "fabric-command-api-v2": "*"
+  },
+  "suggests": {
+    "carpet": "*",
+    "fabric-key-mapping-api-v1": "*"
+  }
+}
