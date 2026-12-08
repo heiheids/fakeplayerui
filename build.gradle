@@ -1,0 +1,100 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+
+version = project.mod_version
+group = project.mod_group
+
+base {
+    archivesName = project.mod_id
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(project.java_version as Integer)
+    }
+}
+
+repositories {
+    maven { name = 'Aliyun'; url = 'https://maven.aliyun.com/repository/public' }
+    maven { name = 'NeoForged'; url = 'https://maven.neoforged.net/releases' }
+    mavenCentral()
+}
+
+neoForge {
+    version = project.neoforge_version
+
+    // 验证走部署到实例 mods 目录，不需要开发运行配置
+    runs {
+        client {
+            client()
+        }
+        // 无头冒烟测试：headless 起服验证入口/载荷/命令/tick 不崩
+        server {
+            server()
+        }
+    }
+
+    mods {
+        "${project.mod_id}" {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+dependencies {
+    // 按约定：最小化第三方依赖，新增前需询问——当前零依赖
+}
+
+processResources {
+    inputs.property 'version', project.version
+    inputs.property 'minecraft_version', project.minecraft_version
+    inputs.property 'neoforge_version', project.neoforge_version
+    inputs.property 'mod_author', project.mod_author
+    inputs.property 'mod_github', project.mod_github
+    // 模板里有中文（作者名），必须显式指定 UTF-8
+    filteringCharset = 'UTF-8'
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand(
+                version: project.version,
+                minecraft_version: project.minecraft_version,
+                neoforge_version: project.neoforge_version,
+                mod_author: project.mod_author,
+                mod_github: project.mod_github
+        )
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.encoding = 'UTF-8'
+    it.options.release = project.java_version as Integer
+}
+
+// 构建后自动部署：把 jar 复制到 NeoForge 实例 mods 目录。
+// 部署前清理目标目录里本模组的旧版本 jar（同 id 多版本并存会导致加载冲突）。
+tasks.register('deployMod') {
+    def dir = project.findProperty('deploy_mod_dir') ?: ''
+    doLast {
+        if (dir.toString().isEmpty()) {
+            logger.warn('deploy_mod_dir not set, skip deploy')
+            return
+        }
+        def target = file(dir.toString())
+        if (!target.exists()) {
+            logger.warn("deploy dir not found: ${target}, skip deploy")
+            return
+        }
+        def oldJars = target.listFiles(
+                { f, name -> name.startsWith('fakeplayerui-') && name.endsWith('.jar') }
+                        as java.io.FilenameFilter)
+        oldJars?.each { it.delete() }
+        copy {
+            from tasks.named('jar')
+            into target
+        }
+        logger.lifecycle("deployMod: fakeplayerui-${project.version}.jar -> ${target}")
+    }
+}
+
+tasks.named('build') { finalizedBy 'deployMod' }

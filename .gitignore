@@ -1,0 +1,14 @@
+# 构建产物
+build/
+.gradle/
+run/
+
+# 工程备份与诊断目录（含本机路径，不入库）
+backups/
+_analysis/
+crash-reports/
+
+# IDE / 系统杂项
+.idea/
+*.iml
+*.log
