@@ -20,9 +20,9 @@ public final class ServerAccess {
     private ServerAccess() {
     }
 
-    /** 由注册表 tick 调用，记录服务端实例（幂等）。 */
+    /** 由注册表 tick 调用：记录服务端实例；退出存档再进后实例更换时自动更新。 */
     public static void capture(MinecraftServer s) {
-        if (server == null) {
+        if (server != s) {
             server = s;
         }
     }

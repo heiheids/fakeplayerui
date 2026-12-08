@@ -3,7 +3,7 @@
   "id": "fakeplayerui",
   "version": "${version}",
   "name": "Fake Player UI",
-  "description": "假人UI：全图形化控制假人（兼容 Carpet / 内置复刻）——创建、传送移动、朝向、左右键执行、模式切换、清空背包、上下线花名册、随游戏登录。\nFake Player UI: fully graphical fake player control (Carpet or builtin replica) - create, teleport move, facing, click actions, game modes, clear inventory, online/offline roster, auto-login on world start. 作者：${mod_author}",
+  "description": "假人UI：全图形化控制假人（兼容 Carpet / 内置复刻）——创建、传送移动、朝向、视线俯仰、左右键执行、模式切换、清空背包、护理三开关（补货/防损坏/替换工具）、背包界面、上下线花名册、随游戏登录、耐久消耗。装了 Carpet 优先用 Carpet 假人；没装时用内置后端，其入列流程复刻自 Carpet 的假人实现（Carpet 由 gnembon 开发，MIT 许可）。\nFake Player UI: fully graphical fake player control (Carpet-compatible or builtin replica) - create, teleport move, facing, view pitch, click actions, game modes, clear inventory, care toggles (restock / tool protection / tool replacement), inventory screen, online/offline roster, auto-login on world start, durability consumption. With Carpet installed it uses Carpet fake players; without it the builtin backend runs, whose join sequence replicates Carpet's fake player implementation (Carpet by gnembon, MIT license). 作者：${mod_author}",
   "authors": [
     "${mod_author}"
   ],

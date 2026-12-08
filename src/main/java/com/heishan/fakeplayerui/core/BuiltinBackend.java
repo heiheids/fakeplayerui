@@ -35,24 +35,36 @@ public final class BuiltinBackend implements FakePlayerBackend {
                               Vec3 pos, float yaw, float pitch, GameType gamemode, boolean op) {
         try {
             GameProfile profile = new GameProfile(UUID.randomUUID(), name);
-            ServerPlayer player = new ServerPlayer(server, level, profile, defaultClientInformation());
-            player.setGameMode(gamemode);
-            player.setYRot(yaw);
-            player.setXRot(pitch);
-            player.teleportTo(pos.x, pos.y, pos.z);
-
+            // 复刻 carpet EntityPlayerMPFake.createFake 的入列顺序：
+            // 先构造纯 ServerPlayer，再 placeNewPlayer（内部创建监听器并赋 player.connection），
+            // 入列之后才能 teleport / 改游戏模式（入列前 connection 为 null 会 NPE）。
+            ServerPlayer player = new ServerPlayer(server, level, profile,
+                    ClientInformation.createDefault());
             BuiltinConnection conn = new BuiltinConnection();
-            CommonListenerCookie cookie =
-                    new CommonListenerCookie(profile, 8, defaultClientInformation(), false);
+            CommonListenerCookie cookie = new CommonListenerCookie(profile, 0,
+                    player.clientInformation(), false);
             server.getPlayerList().placeNewPlayer(conn, player, cookie);
-
+            player.teleportTo(level, pos.x, pos.y, pos.z, java.util.Set.of(), yaw, pitch, true);
+            // 同维度传送不会走跨维度添加流程：显式 addDuringTeleport
+            // 把实体注册进世界的实体管理/ tick 列表（否则假人不被 tick：
+            // 无重力、不拾取、挖掘累计失效）
+            level.addDuringTeleport(player);
+            // 复刻 carpet：placeNewPlayer 后实体仍处于 removed 状态，
+            // 必须 unsetRemoved 才会进入世界 tick（拾取/挖掘累计/移动都依赖 tick）
+            // 26.3 中该方法是 protected，反射调用（carpet 靠子类/mixin 访问）
+            java.lang.reflect.Method unset = net.minecraft.world.entity.Entity.class
+                    .getDeclaredMethod("unsetRemoved");
+            unset.setAccessible(true);
+            unset.invoke(player);
+            player.gameMode.changeGameModeForPlayer(gamemode);
             if (op) {
                 server.getPlayerList().op(new NameAndId(profile));
             }
             FakePlayerUI.LOG.info("builtin fake player spawned: '{}' at {}", name, pos);
             return player;
         } catch (Throwable t) {
-            FakePlayerUI.LOG.error("builtin fake player spawn failed for '{}': {}", name, t.toString());
+            FakePlayerUI.LOG.error("builtin fake player spawn failed for '{}': {}",
+                    name, t.toString(), t);
             return null;
         }
     }

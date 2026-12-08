@@ -3,7 +3,10 @@ package com.heishan.fakeplayerui.client;
 import com.heishan.fakeplayerui.FakePlayerUI;
 import com.heishan.fakeplayerui.net.Payloads.ClickConfig;
 import com.heishan.fakeplayerui.net.Payloads.ClickSetup;
+import com.heishan.fakeplayerui.net.Payloads.CareSetup;
 import com.heishan.fakeplayerui.net.Payloads.CreateDummy;
+import com.heishan.fakeplayerui.net.Payloads.DummyInvClick;
+import com.heishan.fakeplayerui.net.Payloads.OpenDummyInv;
 import com.heishan.fakeplayerui.net.Payloads.Teleport;
 import com.heishan.fakeplayerui.net.Payloads.DespawnDummy;
 import com.heishan.fakeplayerui.net.Payloads.DoAction;
@@ -52,7 +55,7 @@ public final class DummySend {
         safe(() -> ClientPlayNetworking.send(new ClickConfig(id, side, mode, interval)));
     }
 
-    /** 方向步进传送：dir 0前/1后/2左/3右；units 距离（1/16 格）。 */
+    /** 方向步进传送：dir 0前/1后/2左/3右；units 距离（1/100 格，最小 0.01 格）。 */
     public static void tpStep(UUID id, int dir, int units) {
         safe(() -> ClientPlayNetworking.send(
                 new Teleport(id, 0, dir, units, -1, 0, 0, 0)));
@@ -63,10 +66,27 @@ public final class DummySend {
         safe(() -> ClientPlayNetworking.send(new Teleport(id, 1, 0, 0, dimIndex, x, y, z)));
     }
 
-    /** 左右键执行配置：两侧各自勾选 + 各自方式(0按住/1单次/2间隔) + 各自间隔毫秒。 */
+    /** 左右键执行配置：两侧各自勾选 + 各自方式(0按住/1单次/2间隔) + 各自间隔（游戏刻）。 */
     public static void clickSetup(UUID id, boolean leftOn, boolean rightOn,
-                                  int leftMode, int leftMs, int rightMode, int rightMs) {
+                                  int leftMode, int leftTicks, int rightMode, int rightTicks) {
         safe(() -> ClientPlayNetworking.send(
-                new ClickSetup(id, leftOn, rightOn, leftMode, leftMs, rightMode, rightMs)));
+                new ClickSetup(id, leftOn, rightOn, leftMode, leftTicks, rightMode, rightTicks)));
+    }
+
+    /** 打开/关闭假人背包：open=true 请求全量内容，false 界面关闭归还光标物品。 */
+    public static void openDummyInv(UUID entityId, boolean open) {
+        safe(() -> ClientPlayNetworking.send(new OpenDummyInv(entityId, open)));
+    }
+
+    /** 假人背包槽位点击：button 0 左键 / 1 右键 / 2 滚轮选中（仅假人快捷栏切主手）。 */
+    public static void dummyInvClick(UUID entityId, int section, int slot,
+                                     int button, boolean shift) {
+        safe(() -> ClientPlayNetworking.send(
+                new DummyInvClick(entityId, section, slot, button, shift)));
+    }
+
+    /** 护理开关：自动补货 / 工具防损坏 / 自动替换工具武器。 */
+    public static void careSetup(UUID id, boolean restock, boolean protect, boolean replace) {
+        safe(() -> ClientPlayNetworking.send(new CareSetup(id, restock, protect, replace)));
     }
 }

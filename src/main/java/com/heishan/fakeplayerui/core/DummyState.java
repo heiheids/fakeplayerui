@@ -49,17 +49,17 @@ public final class DummyState {
         this.miningProgress = 0.0F;
     }
 
-    // —— 左右键执行配置（两侧各自勾选 + 各自方式 + 各自间隔毫秒）——
+    // —— 左右键执行配置（两侧各自勾选 + 各自方式 + 各自间隔，间隔单位为游戏刻）——
     private boolean leftOn;
     private boolean rightOn;
     /** 左键方式：0 按住 / 1 单次 / 2 间隔。 */
     private int leftMode;
     /** 右键方式：0 按住 / 1 单次 / 2 间隔。 */
     private int rightMode;
-    /** 左键间隔模式延迟（毫秒）。 */
-    private int leftMs = 500;
-    /** 右键间隔模式延迟（毫秒）。 */
-    private int rightMs = 500;
+    /** 左键间隔模式延迟（游戏刻，1 刻 = 50ms；默认 10 刻 = 0.5 秒）。 */
+    private int leftTicks = 10;
+    /** 右键间隔模式延迟（游戏刻，1 刻 = 50ms；默认 10 刻 = 0.5 秒）。 */
+    private int rightTicks = 10;
     /** 「开始」按钮已按下。 */
     private boolean clickRunning;
     /** 左键间隔模式 tick 计数。 */
@@ -115,12 +115,12 @@ public final class DummyState {
         return rightMode;
     }
 
-    public int leftMs() {
-        return leftMs;
+    public int leftTicks() {
+        return leftTicks;
     }
 
-    public int rightMs() {
-        return rightMs;
+    public int rightTicks() {
+        return rightTicks;
     }
 
     public boolean clickRunning() {
@@ -155,12 +155,17 @@ public final class DummyState {
         this.rightMode = Math.max(0, Math.min(2, v));
     }
 
-    public void setLeftMs(int v) {
-        this.leftMs = Math.max(50, Math.min(60000, v));
+    /** 间隔钳制到 1–1200 刻（0.05 秒 – 60 秒）。 */
+    private static int clampTicks(int v) {
+        return Math.max(1, Math.min(1200, v));
     }
 
-    public void setRightMs(int v) {
-        this.rightMs = Math.max(50, Math.min(60000, v));
+    public void setLeftTicks(int v) {
+        this.leftTicks = clampTicks(v);
+    }
+
+    public void setRightTicks(int v) {
+        this.rightTicks = clampTicks(v);
     }
 
     public void startClicking() {

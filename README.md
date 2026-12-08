@@ -1,7 +1,7 @@
 # 假人UI / Fake Player UI
 
-Minecraft 26.3 Fabric 模组：全图形化控制假人（Carpet 兼容 / 内置复刻后端自动切换），不依赖手敲指令。
-A Minecraft 26.3 Fabric mod: fully graphical fake player control (Carpet-compatible / builtin replica backend auto-switch), no typing commands by hand.
+Minecraft 26.3 模组：全图形化控制假人，不依赖手敲指令。双加载器版本：Fabric（main 分支）/ NeoForge（neoforge 分支）。
+A Minecraft 26.3 mod: fully graphical fake player control, no typing commands by hand. Two loader versions: Fabric (`main` branch) / NeoForge (`neoforge` branch).
 
 ---
 
@@ -12,28 +12,40 @@ A Minecraft 26.3 Fabric mod: fully graphical fake player control (Carpet-compati
 - **假人列表**：创建、上线、下线、删除假人；下线保留假人信息（坐标/视角/游戏模式），列表不消失，方便快速召回。
 - **随游戏登录**：开启后假人数据随存档保存（`saves/<世界>/fakeplayerui_dummies.json`），进游戏只自动加载标记为上线的假人。
 - **控制台（快捷键 J 或列表进入）**，左右两侧布局、不暂停游戏、不遮画面：
-  - 左侧 TP 移动：方向选择（前/后/左/右）+ 距离（1/16 格精度，跟随原版 tp）；四正方向朝向（北/南/东/西）；左右转身 + 度数；维度选择（本维度/主世界/下界/末地）+ 指定坐标远程传送。
-  - 右侧动作：跳跃、丢单个、丢整组、换手、传送到我身边（复制坐标+视角）、清空背包（原版抛掷方式）、左右键执行配置（勾选 + 按住/单次/间隔毫秒 + 开始/停止，走 Carpet 动作 API）、生存/创造/旁观快切、关闭、杀死假人。
+  - 左侧 TP 移动：方向选择（前/后/左/右）+ 距离（1/16 格精度，跟随原版 tp）；四正方向朝向（北/南/东/西）；左右转身 + 度数；**视线俯仰调节（抬头/低头勾选 + 度数，夹原版 [-90,90] 范围）**；维度选择（本维度/主世界/下界/末地）+ 指定坐标远程传送。
+  - 右侧动作：跳跃、丢单个、丢整组、换手、传送到我身边（复制坐标+视角）、清空背包（原版抛掷方式）、左右键执行配置（勾选 + 按住/单次/间隔毫秒 + 开始/停止）、生存/创造/旁观快切、关闭、杀死假人。
+  - **护理三开关**：自动补货（手持方块低于 8 个自动合并补满）、工具防损坏（剩余耐久低于 10 收回背包）、自动替换工具武器（主手工具损坏/消失后从背包换回同类；副手只补方块不补工具）。
+- **假人背包界面**：查看与整理假人背包、界面内左右键操作；周期同步实时刷新界面外变化；E 键或关闭按钮退出。
+- **耐久消耗**：挖掘每破坏一方块消耗手持工具 1 点耐久；攻击按原版规则消耗（原版链未消耗时按每次 1 点补齐）。
+- **手部优先拾取**：掉落物优先进空主手、再空副手、最后进背包。
 - **后端自动检测**：装了 Carpet 用 Carpet 假人，没装用内置复刻（`PlayerList#placeNewPlayer` + 哑连接），只允许一套生效。
+- **与 Carpet 的关系**：Carpet（gnembon 开发，MIT 许可）为可选依赖；本模组的内置后端**复刻了 Carpet 假人的入列流程**（`EntityPlayerMPFake.createFake` 的 placeNewPlayer 顺序与 `FakeClientConnection` 的 EmbeddedChannel 哑连接写法），Carpet 源码见 https://github.com/gnembon/fabric-carpet 。Carpet 的部分以 MIT 许可并入本模组（整体 GPL-3.0），署名保留于此。
 - **中英双语界面**：主界面可切换语言（立即生效），语言文件随游戏语言加载。
 - **Mod Menu 集成**：模组详情页显示中英简介，「模组选项」按钮直接打开假人 UI。
 
+### 版本与分支
+
+- **Fabric 版**：本仓库 `main` 分支（Fabric Loader + Fabric API；Carpet 可选）。
+- **NeoForge 版**：本仓库 `neoforge` 分支（NeoForge 26.3；仅内置复刻后端，无 Carpet 路径）。两分支源码独立、互不混合。
+
 ### 安装
 
-1. 需要 Fabric Loader 与 Fabric API（按件模块：key-mapping / lifecycle-events / networking / command）。
-2. 可选：Carpet（装了体验完整假人动作）、Mod Menu（模组页集成按钮）。
-3. 把 `fakeplayerui-0.1.0.jar` 放进 `mods/`。
+1. Fabric 版：需要 Fabric Loader 与 Fabric API（按件模块：key-mapping / lifecycle-events / networking / command）；可选 Carpet、Mod Menu。
+2. NeoForge 版：需要 NeoForge 26.3（`neoforge` 分支构建）。
+3. 把对应分支构建的 `fakeplayerui-0.2.0.jar` 放进 `mods/`。
 
 ### 操作
 
 - 游戏内按 **J** 打开假人 UI；或在模组菜单点「模组选项」。
 - 列表行按钮：名字（在线可进控制）、上线/下线、控制、删除。
 - 控制台不暂停游戏、不绘制遮罩，中央世界画面原样可见。
+- 假人背包界面按 **E** 或点关闭按钮退出。
 
 ### 从源码构建
 
 - JDK 25 + Gradle Wrapper：`./gradlew build`（Windows：`gradlew.bat build`）。
-- 编译期依赖两个第三方 jar（仅编译、不随模组分发）：把 Carpet 与 Mod Menu 的 jar 从你的 `mods/` 复制为 `libs/carpet-compile.jar`、`libs/modmenu-compile.jar`。
+- Fabric 分支编译期依赖两个第三方 jar（仅编译、不随模组分发）：把 Carpet 与 Mod Menu 的 jar 从你的 `mods/` 复制为 `libs/carpet-compile.jar`、`libs/modmenu-compile.jar`。
+- NeoForge 分支使用 ModDevGradle 插件，无需额外编译期 jar。
 - 26.3 起本体不混淆，工程使用恒等映射 `mappings/identity.tiny`。
 
 ### 许可证
@@ -53,29 +65,41 @@ GPL-3.0，见 [LICENSE](LICENSE)。
 - **Dummy list**: create / online / offline / delete dummies. Offline keeps the dummy record (position, rotation, game mode) in the list for quick re-summon.
 - **Auto-login on world start**: with the toggle on, dummy data is saved into the world folder (`saves/<world>/fakeplayerui_dummies.json`) and only entries marked online are respawned automatically.
 - **Control screen (key J or from the list)**, side-by-side layout, never pauses the game, no overlay:
-  - Left: TP movement (direction select + distance at 1/16-block tp precision); face north/south/east/west; turn left/right by degrees; dimension pick (same/overworld/nether/end) plus exact-coordinate teleport.
-  - Right: jump, drop one, drop stack, swap hands, teleport-to-me (copies position + look), clear inventory (vanilla throw), left/right click execution (enable checkboxes + hold/once/interval-ms + start/stop, via Carpet action API), survival/creative/spectator quick switch, close, kill dummy.
+  - Left: TP movement (direction select + distance at 1/16-block tp precision); face north/south/east/west; turn left/right by degrees; **view pitch adjustment (look up / look down select + degrees, clamped to the vanilla [-90,90] range)**; dimension pick (same/overworld/nether/end) plus exact-coordinate teleport.
+  - Right: jump, drop one, drop stack, swap hands, teleport-to-me (copies position + look), clear inventory (vanilla throw), left/right click execution (enable checkboxes + hold/once/interval-ms + start/stop), survival/creative/spectator quick switch, close, kill dummy.
+  - **Care toggles**: auto restock (held block stack below 8 auto-merges to full), tool protection (held tool below 10 durability is stowed into the inventory), auto tool replacement (a lost/broken main-hand tool is replaced from the inventory with the same kind; the off-hand only receives blocks, never tools).
+- **Dummy inventory screen**: view and rearrange the dummy's inventory with in-screen click actions; periodic sync keeps it fresh against out-of-screen changes; close with E or the close button.
+- **Durability consumption**: mining costs 1 durability of the held tool per broken block; attacking consumes by vanilla rules (topped up to 1 point per attack when the vanilla chain did not consume).
+- **Hand-priority pickup**: drops go to the empty main hand first, then the empty off-hand, and into the inventory last.
 - **Backend auto-detection**: uses Carpet fake players when Carpet is installed, otherwise a builtin replica (`PlayerList#placeNewPlayer` + dummy connection); exactly one backend is active.
+- **Relationship to Carpet**: Carpet (by gnembon, MIT license) is an optional dependency; the builtin backend **replicates Carpet's fake player join flow** (the `EntityPlayerMPFake.createFake` placeNewPlayer ordering and `FakeClientConnection`'s EmbeddedChannel dummy connection), see https://github.com/gnembon/fabric-carpet . Carpet-derived parts are incorporated under their MIT license into this GPL-3.0 project, with attribution kept here.
 - **Bilingual UI**: switch language on the main screen (applies immediately).
 - **Mod Menu integration**: bilingual mod description plus a "Mod Options" button opening the fake player UI.
 
+### Versions and branches
+
+- **Fabric build**: `main` branch of this repo (Fabric Loader + Fabric API; Carpet optional).
+- **NeoForge build**: `neoforge` branch of this repo (NeoForge 26.3; builtin replica backend only, no Carpet path). The two branches are independent sources, never mixed.
+
 ### Install
 
-1. Requires Fabric Loader and Fabric API (per-module: key-mapping / lifecycle-events / networking / command).
-2. Optional: Carpet (full fake player actions), Mod Menu (mod page integration).
-3. Drop `fakeplayerui-0.1.0.jar` into `mods/`.
+1. Fabric build: requires Fabric Loader and Fabric API (per-module: key-mapping / lifecycle-events / networking / command); optional Carpet and Mod Menu.
+2. NeoForge build: requires NeoForge 26.3 (build from the `neoforge` branch).
+3. Drop the `fakeplayerui-0.2.0.jar` built from the matching branch into `mods/`.
 
 ### Usage
 
 - Press **J** in game, or click "Mod Options" in Mod Menu.
 - List row buttons: name (opens control when online), online/offline, control, delete.
 - The control screen never pauses the game and draws no mask; the world stays visible in the center.
+- In the dummy inventory screen, press **E** or click the close button to exit.
 
 ### Build from source
 
 - JDK 25 + Gradle Wrapper: `./gradlew build` (Windows: `gradlew.bat build`).
-- Two compile-only third-party jars (not shipped with the mod): copy Carpet and Mod Menu jars from your `mods/` folder to `libs/carpet-compile.jar` and `libs/modmenu-compile.jar`.
-- Minecraft 26.3 is unobfuscated; the project uses the identity mappings `mappings/identity.tiny`.
+- The Fabric branch needs two compile-only third-party jars (not shipped with the mod): copy Carpet and Mod Menu jars from your `mods/` folder to `libs/carpet-compile.jar` and `libs/modmenu-compile.jar`.
+- The NeoForge branch uses the ModDevGradle plugin and needs no extra compile-time jars.
+- Minecraft 26.3 is unobfuscated; the projects use the identity mappings `mappings/identity.tiny`.
 
 ### License
 

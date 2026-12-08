@@ -1,6 +1,7 @@
 package com.heishan.fakeplayerui.client.gui;
 
 import com.heishan.fakeplayerui.client.DummySend;
+import com.heishan.fakeplayerui.net.ClientDummyCache;
 import com.heishan.fakeplayerui.net.Net;
 import com.heishan.fakeplayerui.net.Payloads.DummyInfo;
 import net.minecraft.client.Minecraft;
@@ -19,7 +20,7 @@ import java.util.function.Consumer;
 /**
  * 假人控制台：屏幕两侧布局，中央露出以便观察假人。
  *
- * <p>左侧为 tp 式移动：方向选择 + 距离（1/16 格精度）步进传送，
+ * <p>左侧为 tp 式移动：方向选择 + 距离（1/100 格精度，最小 0.01 格）步进传送，
  * 以及维度选择 + 坐标的远程传送；右侧为一次性动作与左右键工作方式配置。
  *
  * <p>本界面不暂停游戏、不绘制遮罩背景（{@link #isPauseScreen()} / {@link #extractBackground}），
@@ -29,6 +30,9 @@ public final class ControlScreen extends Screen {
 
     /** 跨界面实例保存的左右键配置（key = 假人 UUID，值 = [左模式,左间隔,右模式,右间隔]）。 */
     private static final Map<UUID, int[]> CLICK_CFG = new HashMap<>();
+
+    /** 护理开关本地快照（key = 假人 UUID，值 = [补货, 防损坏, 替换]）；首开时由服务端状态播种。 */
+    private static final Map<UUID, boolean[]> CARE_CFG = new HashMap<>();
 
     private static final int H = 20;
     private static final int GAP = 4;
@@ -52,7 +56,7 @@ public final class ControlScreen extends Screen {
 
     // 左侧控件状态
     private int stepDir;
-    private String distText = "1";
+    private String distText = "1.00";
     private int dimIndex = -1;
     private String xText = "0";
     private String yText = "64";
@@ -60,6 +64,9 @@ public final class ControlScreen extends Screen {
     /** 转身方向选择：false 左 / true 右。 */
     private boolean turnRight;
     private String degText = "90";
+    /** 俯仰方向选择：false 抬头 / true 低头。 */
+    private boolean pitchDown;
+    private String pitchText = "45";
 
     /** 四方向朝向语言键（北/南/东/西）。 */
     private static final String[] FACE_KEYS = {"key.fakeplayerui.face.north",
@@ -83,6 +90,10 @@ public final class ControlScreen extends Screen {
     /** 左右键勾选状态（与 cfg() 缓存同步）。 */
     private boolean leftOn;
     private boolean rightOn;
+
+    /** 最近一次已渲染的游戏模式/运行态：tick() 据此判断是否重建按钮同步按下态。 */
+    private int lastSeenGm = -1;
+    private boolean lastSeenRunning;
 
     @Override
     public boolean isPauseScreen() {
@@ -114,26 +125,25 @@ public final class ControlScreen extends Screen {
                 "[fakeplayerui] ControlScreen init for {}", dummy.name());
         leftOn = cfg()[0] == 1;
         rightOn = cfg()[1] == 1;
+        DummyInfo live0 = liveInfo();
+        lastSeenGm = live0 == null ? -1 : live0.gamemode();
+        lastSeenRunning = live0 != null && live0.running();
 
         // --- 左侧：tp 移动（方向+距离 / 维度+坐标） ---
-        // 左右两列顶部对齐：共用同一 top（按右列行数居中）
+        // 左右两列顶部对齐：尽量靠上，紧贴标题/血量行下方
         lx = 8;
-        int rows = 9;
-        int top = Math.max(30, (this.height - rows * (H + GAP)) / 2);
+        int top = 36;
         ly = top;
         int y = ly;
 
-        // 游戏模式快切：生存 / 创造 / 旁观
+        // 游戏模式快切：生存 / 创造 / 旁观（当前模式对应按钮显示 ● 按下态）
         int gw = (COL_W - 2 * GAP) / 3;
-        addRenderableWidget(Button.builder(Component.translatable("key.fakeplayerui.gm.survival"),
-                b -> DummySend.action(dummy.id(), Net.ACT_GAMEMODE, 0))
-                .bounds(lx, y, gw, H).build());
-        addRenderableWidget(Button.builder(Component.translatable("key.fakeplayerui.gm.creative"),
-                b -> DummySend.action(dummy.id(), Net.ACT_GAMEMODE, 1))
-                .bounds(lx + gw + GAP, y, gw, H).build());
-        addRenderableWidget(Button.builder(Component.translatable("key.fakeplayerui.gm.spectator"),
-                b -> DummySend.action(dummy.id(), Net.ACT_GAMEMODE, 2))
-                .bounds(lx + 2 * (gw + GAP), y, gw, H).build());
+        int curGm = liveInfo() == null ? -1 : liveInfo().gamemode();
+        addRenderableWidget(gmButton("key.fakeplayerui.gm.survival", 0, curGm, lx, y, gw));
+        addRenderableWidget(gmButton("key.fakeplayerui.gm.creative", 1, curGm,
+                lx + gw + GAP, y, gw));
+        addRenderableWidget(gmButton("key.fakeplayerui.gm.spectator", 2, curGm,
+                lx + 2 * (gw + GAP), y, gw));
         y += H + GAP;
 
         int w4 = (COL_W - 3 * GAP) / 4;
@@ -230,6 +240,38 @@ public final class ControlScreen extends Screen {
             float deg = parseFloat(degText, 0.0F);
             DummySend.action(dummy.id(), Net.ACT_TURN_BY, (int) (turnRight ? deg : -deg));
         }).bounds(lx, y, COL_W, H).build());
+        y += H + GAP;
+
+        // 俯仰调节：勾选方向 + 度数 + 执行（镜像左右转身交互，置于左列按钮底部）
+        int pw = (COL_W - 2 * GAP - 70) / 2;
+        addRenderableWidget(Button.builder(
+                        Component.translatable("key.fakeplayerui.pitchup")
+                                .append(Component.literal(!pitchDown ? " ●" : " ○")),
+                        b -> {
+                            pitchDown = false;
+                            refresh();
+                        })
+                .bounds(lx, y, pw, H).build());
+        addRenderableWidget(Button.builder(
+                        Component.translatable("key.fakeplayerui.pitchdown")
+                                .append(Component.literal(pitchDown ? " ●" : " ○")),
+                        b -> {
+                            pitchDown = true;
+                            refresh();
+                        })
+                .bounds(lx + pw + GAP, y, pw, H).build());
+        EditBox pitchBox = new EditBox(this.font, lx + 2 * (pw + GAP), y, 70, H,
+                Component.translatable("key.fakeplayerui.degrees"));
+        pitchBox.setMaxLength(5);
+        pitchBox.setValue(pitchText);
+        pitchBox.setResponder(s -> pitchText = s);
+        addRenderableWidget(pitchBox);
+        y += H + GAP;
+        addRenderableWidget(Button.builder(Component.translatable("key.fakeplayerui.exec"), b -> {
+            float deg = parseFloat(pitchText, 45.0F);
+            // MC 俯仰符号：抬头为负、低头为正
+            DummySend.action(dummy.id(), Net.ACT_PITCH_BY, (int) (pitchDown ? deg : -deg));
+        }).bounds(lx, y, COL_W, H).build());
 
         // --- 右侧：动作 + 左右键执行配置（顶部与左列对齐） ---
         colLeft = this.width - COL_W - 8;
@@ -240,8 +282,15 @@ public final class ControlScreen extends Screen {
                 b -> DummySend.action(dummy.id(), Net.ACT_JUMP, 0)));
         y += H + GAP;
 
-        // 勾选行：左键/右键是否参与执行
+        // 护理开关：补货/防损坏 并排一行（短标签），替换工具武器独占一行
         int halfW = (COL_W - GAP) / 2;
+        addCareButton("key.fakeplayerui.care.restock", 0, colLeft, y, halfW);
+        addCareButton("key.fakeplayerui.care.protect", 1, colLeft + halfW + GAP, y, halfW);
+        y += H + GAP;
+        addCareButton("key.fakeplayerui.care.replace", 2, colLeft, y, COL_W);
+        y += H + GAP;
+
+        // 勾选行：左键/右键是否参与执行
         addRenderableWidget(Button.builder(
                         Component.translatable("key.fakeplayerui.leftclick")
                                 .append(Component.literal(leftOn ? " ●" : " ○")),
@@ -264,7 +313,7 @@ public final class ControlScreen extends Screen {
                 .bounds(colLeft + halfW + GAP, y, halfW, H).build());
         y += H + GAP;
 
-        // 左键方式切换 + 左键间隔毫秒
+        // 左键方式切换 + 左键间隔（游戏刻）
         int modeW = COL_W - 76 - GAP;
         addRenderableWidget(Button.builder(
                         Component.translatable("key.fakeplayerui.leftclick")
@@ -276,11 +325,11 @@ public final class ControlScreen extends Screen {
                             refresh();
                         })
                 .bounds(colLeft, y, modeW, H).build());
-        EditBox leftMs = new EditBox(this.font, colLeft + modeW + GAP, y, 76, H,
-                Component.translatable("key.fakeplayerui.delayms"));
-        leftMs.setMaxLength(5);
-        leftMs.setValue(String.valueOf(cfg()[3]));
-        leftMs.setResponder(s -> {
+        EditBox leftTick = new EditBox(this.font, colLeft + modeW + GAP, y, 76, H,
+                Component.translatable("key.fakeplayerui.delaytick"));
+        leftTick.setMaxLength(4);
+        leftTick.setValue(String.valueOf(cfg()[3]));
+        leftTick.setResponder(s -> {
             try {
                 cfg()[3] = Integer.parseInt(s.trim());
             } catch (NumberFormatException ignored) {
@@ -288,10 +337,10 @@ public final class ControlScreen extends Screen {
             }
             sendSetup();
         });
-        addRenderableWidget(leftMs);
+        addRenderableWidget(leftTick);
         y += H + GAP;
 
-        // 右键方式切换 + 右键间隔毫秒
+        // 右键方式切换 + 右键间隔（游戏刻）
         addRenderableWidget(Button.builder(
                         Component.translatable("key.fakeplayerui.rightclick")
                                 .append(Component.literal(": "))
@@ -302,11 +351,11 @@ public final class ControlScreen extends Screen {
                             refresh();
                         })
                 .bounds(colLeft, y, modeW, H).build());
-        EditBox rightMs = new EditBox(this.font, colLeft + modeW + GAP, y, 76, H,
-                Component.translatable("key.fakeplayerui.delayms"));
-        rightMs.setMaxLength(5);
-        rightMs.setValue(String.valueOf(cfg()[5]));
-        rightMs.setResponder(s -> {
+        EditBox rightTick = new EditBox(this.font, colLeft + modeW + GAP, y, 76, H,
+                Component.translatable("key.fakeplayerui.delaytick"));
+        rightTick.setMaxLength(4);
+        rightTick.setValue(String.valueOf(cfg()[5]));
+        rightTick.setResponder(s -> {
             try {
                 cfg()[5] = Integer.parseInt(s.trim());
             } catch (NumberFormatException ignored) {
@@ -314,12 +363,15 @@ public final class ControlScreen extends Screen {
             }
             sendSetup();
         });
-        addRenderableWidget(rightMs);
+        addRenderableWidget(rightTick);
         y += H + GAP;
 
-        // 开始 / 停止
-        addRenderableWidget(Button.builder(Component.translatable("key.fakeplayerui.start"),
-                b -> DummySend.action(dummy.id(), Net.ACT_CLICK_START, 0))
+        // 开始 / 停止（左右键运行中时开始按钮显示 ● 按下态）
+        boolean running = liveInfo() != null && liveInfo().running();
+        addRenderableWidget(Button.builder(
+                        Component.translatable("key.fakeplayerui.start")
+                                .append(Component.literal(running ? " ●" : "")),
+                        b -> DummySend.action(dummy.id(), Net.ACT_CLICK_START, 0))
                 .bounds(colLeft, y, halfW, H).build());
         addRenderableWidget(Button.builder(Component.translatable("key.fakeplayerui.stop"),
                 b -> DummySend.action(dummy.id(), Net.ACT_CLICK_STOP, 0))
@@ -365,15 +417,34 @@ public final class ControlScreen extends Screen {
                 .bounds(colLeft + halfW + GAP, y, halfW, H).build());
     }
 
-    /** 左右键配置缓存：[左勾选, 右勾选, 左方式, 左毫秒, 右方式, 右毫秒]。 */
+    /** 左右键配置缓存：[左勾选, 右勾选, 左方式, 左间隔刻, 右方式, 右间隔刻]。 */
     private int[] cfg() {
-        return CLICK_CFG.computeIfAbsent(dummy.id(), k -> new int[]{0, 0, 0, 500, 0, 500});
+        return CLICK_CFG.computeIfAbsent(dummy.id(), k -> new int[]{0, 0, 0, 10, 0, 10});
     }
 
     private void sendSetup() {
         int[] c = cfg();
         DummySend.clickSetup(dummy.id(), c[0] == 1, c[1] == 1,
                 c[2], c[3], c[4], c[5]);
+    }
+
+    /** 客户端缓存中本假人的最新同步信息（未推送过时为 null）。 */
+    private DummyInfo liveInfo() {
+        for (DummyInfo d : ClientDummyCache.list()) {
+            if (d.id().equals(dummy.id())) {
+                return d;
+            }
+        }
+        return null;
+    }
+
+    /** 游戏模式按钮：当前模式追加 ● 标记（按下态显示），其余无标记。 */
+    private Button gmButton(String labelKey, int ordinal, int curGm, int x, int y, int w) {
+        return Button.builder(
+                        Component.translatable(labelKey)
+                                .append(Component.literal(curGm == ordinal ? " ●" : "")),
+                        b -> DummySend.action(dummy.id(), Net.ACT_GAMEMODE, ordinal))
+                .bounds(x, y, w, H).build();
     }
 
     private static final String[] MODE_KEYS = {"key.fakeplayerui.mode.hold",
@@ -404,10 +475,10 @@ public final class ControlScreen extends Screen {
         return box;
     }
 
-    /** 距离文本转 1/16 格单位；非法返回 -1。 */
+    /** 距离文本转 1/100 格单位（最小步进 0.01 格）；非法返回 -1。 */
     private static int parseUnits(String s) {
         try {
-            return (int) Math.round(Double.parseDouble(s.trim()) * 16.0D);
+            return (int) Math.round(Double.parseDouble(s.trim()) * 100.0D);
         } catch (NumberFormatException e) {
             return -1;
         }
@@ -431,9 +502,44 @@ public final class ControlScreen extends Screen {
         }
     }
 
+    /** 护理开关本地快照：首开时由服务端同步状态播种，之后以本地翻转为准。 */
+    private boolean[] careCfg() {
+        return CARE_CFG.computeIfAbsent(dummy.id(), k -> {
+            DummyInfo live = liveInfo();
+            return new boolean[]{live != null && live.careRestock(),
+                    live != null && live.careProtect(),
+                    live != null && live.careReplace()};
+        });
+    }
+
+    /** 护理开关按钮：标签 + ●/○；点击翻转对应开关、发服务端并立即重建显示。 */
+    private void addCareButton(String key, int which, int x2, int y2, int w2) {
+        boolean on = careCfg()[which];
+        addRenderableWidget(Button.builder(
+                Component.translatable(key).append(Component.literal(on ? " ●" : " ○")),
+                b -> {
+                    boolean[] cfg = careCfg();
+                    cfg[which] = !cfg[which];
+                    DummySend.careSetup(dummy.id(), cfg[0], cfg[1], cfg[2]);
+                    refresh();
+                })
+                .bounds(x2, y2, w2, H).build());
+    }
+
     private void refresh() {
         this.clearWidgets();
         this.init();
+    }
+
+    /** 每客户端 tick：游戏模式或运行态变化时重建按钮，同步按下态显示。 */
+    @Override
+    public void tick() {
+        super.tick();
+        DummyInfo live = liveInfo();
+        if (live != null
+                && (live.gamemode() != lastSeenGm || live.running() != lastSeenRunning)) {
+            refresh();
+        }
     }
 
     // ================= 渲染 =================
@@ -469,7 +575,21 @@ public final class ControlScreen extends Screen {
                 Component.translatable("key.fakeplayerui.controlof")
                         .append(Component.literal(" " + dummy.name())),
                 this.width / 2, 12, 0xFFFFFFFF);
-        // 控件均由原版 Button/EditBox 绘制，界面只补标题
+        // 顶部状态行：血量 / 饱食度（当前值/满值）。两段间隔刻意拉大，避免误读。
+        DummyInfo live = liveInfo();
+        if (live != null && live.online()) {
+            Component hpText = Component.translatable("key.fakeplayerui.hp")
+                    .append(Component.literal(": " + live.hp() + "/" + live.maxHp()));
+            Component foodText = Component.translatable("key.fakeplayerui.food")
+                    .append(Component.literal(": " + live.food() + "/" + live.maxFood()));
+            int w1 = this.font.width(hpText);
+            int w2 = this.font.width(foodText);
+            int gap = 60;
+            int startX = (this.width - w1 - gap - w2) / 2;
+            gfx.centeredText(this.font, hpText, startX + w1 / 2, 26, 0xFFFFFFFF);
+            gfx.centeredText(this.font, foodText, startX + w1 + gap + w2 / 2, 26, 0xFFFFFFFF);
+        }
+        // 控件均由原版 Button/EditBox 绘制，界面只补标题与状态行
     }
 
     @Override

@@ -6,15 +6,26 @@ import com.google.gson.reflect.TypeToken;
 import com.heishan.fakeplayerui.FakePlayerUI;
 import com.heishan.fakeplayerui.config.UiConfig;
 import com.heishan.fakeplayerui.net.Net;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.ItemStackWithSlot;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.phys.Vec3;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 
@@ -31,6 +42,7 @@ public final class DummyPersistence {
     /** JSON 记录结构。 */
     public static final class Record {
         public String uuid;
+        public String entityId;
         public String name;
         public String dimension;
         public double x;
@@ -40,6 +52,11 @@ public final class DummyPersistence {
         public float pitch;
         public int gamemode;
         public boolean online;
+        /** 背包快照（压缩 NBT 的 Base64；无背包数据时为 null）。 */
+        public String inventoryB64;
+        public boolean careRestock = true;
+        public boolean careProtect = true;
+        public boolean careReplace = true;
     }
 
     private DummyPersistence() {
@@ -56,21 +73,31 @@ public final class DummyPersistence {
         try {
             for (DummyState state : DummyRegistry.all()) {
                 ServerPlayer player = ServerAccess.player(state.id());
-                DummyRoster.Entry e = DummyRoster.get(state.id());
-                if (player != null && e != null) {
+                if (player == null) {
+                    continue;
+                }
+                // 花名册以「名字派生的稳定 UUID」为键，state.id() 是实体 UUID，
+                // 不能直接查（此前错配导致本刷新块从未执行，背包/坐标全部丢失）
+                DummyRoster.Entry e = DummyRoster.get(
+                        DummyRoster.stableId(player.getGameProfile().name()));
+                if (e != null) {
                     e.x = player.getX();
                     e.y = player.getY();
                     e.z = player.getZ();
                     e.yaw = player.getYRot();
                     e.pitch = player.getXRot();
-                    e.gamemode = player.gameMode.getGameModeForPlayer().getId();
+                    // 与读取侧 GameType.values()[gamemode] 保持同一 ordinal 空间
+                    e.gamemode = player.gameMode.getGameModeForPlayer().ordinal();
                     e.online = true;
+                    // 背包快照随每次保存刷新（周期保存/下线/关机都会走到这里）
+                    e.inventoryB64 = captureInventory(player);
                 }
             }
             List<Record> records = new ArrayList<>();
             for (DummyRoster.Entry e : DummyRoster.toList()) {
                 Record r = new Record();
                 r.uuid = e.id.toString();
+                r.entityId = e.entityId == null ? null : e.entityId.toString();
                 r.name = e.name;
                 r.dimension = e.dimension;
                 r.x = e.x;
@@ -80,6 +107,10 @@ public final class DummyPersistence {
                 r.pitch = e.pitch;
                 r.gamemode = e.gamemode;
                 r.online = e.online;
+                r.inventoryB64 = e.inventoryB64;
+        r.careRestock = e.careRestock;
+        r.careProtect = e.careProtect;
+        r.careReplace = e.careReplace;
                 records.add(r);
             }
             Path path = file(server);
@@ -104,9 +135,19 @@ public final class DummyPersistence {
                     List<DummyRoster.Entry> entries = new ArrayList<>();
                     for (Record r : records) {
                         try {
-                            entries.add(new DummyRoster.Entry(UUID.fromString(r.uuid),
+                            // 稳定键由名字派生；文件里的旧 uuid 仅当 entityId 参考
+                            DummyRoster.Entry e = new DummyRoster.Entry(
+                                    DummyRoster.stableId(r.name),
                                     r.name, r.dimension, r.x, r.y, r.z,
-                                    r.yaw, r.pitch, r.gamemode, r.online));
+                                    r.yaw, r.pitch, r.gamemode, r.online);
+                            if (r.entityId != null && !r.entityId.isEmpty()) {
+                                e.entityId = UUID.fromString(r.entityId);
+                            }
+                            e.inventoryB64 = r.inventoryB64;
+        e.careRestock = r.careRestock;
+        e.careProtect = r.careProtect;
+        e.careReplace = r.careReplace;
+                            entries.add(e);
                         } catch (Exception ignored) {
                             // 单条坏记录跳过
                         }
@@ -148,11 +189,61 @@ public final class DummyPersistence {
                     new Vec3(e.x, e.y, e.z), e.yaw, e.pitch, gamemode, false);
             if (dummy != null) {
                 DummyRegistry.track(dummy);
+                // 花名册按名字稳定键合并，track 内部已更新同一条目
+                applyInventory(dummy, e.inventoryB64);
+                FakePlayerUI.LOG.info("[fakeplayerui] roster after spawn: {}",
+                        DummyRoster.ids());
                 spawned++;
             }
         }
         FakePlayerUI.LOG.info("[fakeplayerui] auto-login spawned {} dummy(s)", spawned);
         Net.syncDummyList();
+    }
+
+    // ================= 背包快照（Base64 压缩 NBT，原版同款序列化配方） =================
+
+    /**
+     * 捕获玩家背包 → Base64 压缩 NBT。
+     * 序列化与原版玩家存档同一配方：
+     * {@code TagValueOutput.list("Inventory", ItemStackWithSlot.CODEC)} +
+     * {@code SelectedItemSlot}；读取侧见 {@link #applyInventory}。
+     */
+    public static String captureInventory(ServerPlayer player) {
+        try {
+            TagValueOutput out = TagValueOutput.createWithContext(
+                    ProblemReporter.DISCARDING, player.registryAccess());
+            player.getInventory().save(out.list("Inventory", ItemStackWithSlot.CODEC));
+            out.putInt("SelectedItemSlot", player.getInventory().getSelectedSlot());
+            CompoundTag tag = out.buildResult();
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            NbtIo.writeCompressed(tag, bos);
+            return Base64.getEncoder().encodeToString(bos.toByteArray());
+        } catch (Throwable t) {
+            FakePlayerUI.LOG.warn("[fakeplayerui] capture inventory failed: {}", t.toString());
+            return null;
+        }
+    }
+
+    /** 恢复 {@link #captureInventory} 捕获的背包；失败只记日志，保持现状。 */
+    public static void applyInventory(ServerPlayer player, String b64) {
+        if (b64 == null || b64.isEmpty()) {
+            return;
+        }
+        try {
+            CompoundTag tag;
+            try (ByteArrayInputStream in =
+                         new ByteArrayInputStream(Base64.getDecoder().decode(b64))) {
+                tag = NbtIo.readCompressed(in, NbtAccounter.unlimitedHeap());
+            }
+            ValueInput input = TagValueInput.create(
+                    ProblemReporter.DISCARDING, player.registryAccess(), tag);
+            player.getInventory().load(input.listOrEmpty("Inventory", ItemStackWithSlot.CODEC));
+            player.getInventory().setSelectedSlot(input.getIntOr("SelectedItemSlot", 0));
+            FakePlayerUI.LOG.info("[fakeplayerui] inventory restored for {}",
+                    player.getGameProfile().name());
+        } catch (Throwable t) {
+            FakePlayerUI.LOG.warn("[fakeplayerui] apply inventory failed: {}", t.toString());
+        }
     }
 
     /** 按维度标识找世界，找不到返回 null。 */

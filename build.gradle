@@ -82,3 +82,32 @@ java {
     sourceCompatibility = JavaVersion.toVersion(project.java_version)
     targetCompatibility = JavaVersion.toVersion(project.java_version)
 }
+
+// 构建后自动部署：把重映射后的 jar 复制到游戏实例 mods 目录。
+// 路径在 gradle.properties 的 deploy_mod_dir（用户授权，迁移工程只改这一行）。
+// 部署前清理目标目录里本模组的旧版本 jar（同 id 多版本并存会导致加载冲突）。
+tasks.register('deployMod') {
+    def dir = project.findProperty('deploy_mod_dir') ?: ''
+    doLast {
+        if (dir.toString().isEmpty()) {
+            logger.warn('deploy_mod_dir not set, skip deploy')
+            return
+        }
+        def target = file(dir.toString())
+        if (!target.exists()) {
+            logger.warn("deploy dir not found: ${target}, skip deploy")
+            return
+        }
+        def oldJars = target.listFiles(
+                { f, name -> name.startsWith('fakeplayerui-') && name.endsWith('.jar') }
+                        as java.io.FilenameFilter)
+        oldJars?.each { it.delete() }
+        copy {
+            from tasks.named('remapJar')
+            into target
+        }
+        logger.lifecycle("deployMod: fakeplayerui-${project.version}.jar -> ${target}")
+    }
+}
+
+tasks.named('build') { finalizedBy 'deployMod' }

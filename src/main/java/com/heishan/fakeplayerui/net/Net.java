@@ -4,19 +4,24 @@ import com.heishan.fakeplayerui.FakePlayerUI;
 import com.heishan.fakeplayerui.core.BackendDetector;
 import com.heishan.fakeplayerui.core.ClickActions;
 import com.heishan.fakeplayerui.core.DummyActions;
+import com.heishan.fakeplayerui.core.DummyInvOps;
 import com.heishan.fakeplayerui.core.DummyPersistence;
 import com.heishan.fakeplayerui.core.DummyRoster;
 import com.heishan.fakeplayerui.core.DummyRegistry;
 import com.heishan.fakeplayerui.core.DummyState;
 import com.heishan.fakeplayerui.core.ServerAccess;
+import com.heishan.fakeplayerui.net.Payloads.CareSetup;
 import com.heishan.fakeplayerui.net.Payloads.ClickSetup;
 import com.heishan.fakeplayerui.net.Payloads.Teleport;
 import com.heishan.fakeplayerui.net.Payloads.CreateDummy;
 import com.heishan.fakeplayerui.net.Payloads.DespawnDummy;
 import com.heishan.fakeplayerui.net.Payloads.DoAction;
 import com.heishan.fakeplayerui.net.Payloads.DummyInfo;
+import com.heishan.fakeplayerui.net.Payloads.DummyInvClick;
+import com.heishan.fakeplayerui.net.Payloads.DummyInvData;
 import com.heishan.fakeplayerui.net.Payloads.DummyList;
 import com.heishan.fakeplayerui.net.Payloads.MoveDummy;
+import com.heishan.fakeplayerui.net.Payloads.OpenDummyInv;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -28,6 +33,7 @@ import net.minecraft.world.level.GameType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * 网络层：载荷注册、服务端意图处理、客户端列表缓存同步。
@@ -66,6 +72,8 @@ public final class Net {
     public static final int ACT_OFFLINE = 16;
     /** 杀死假人：实体死亡并下线（保留花名册条目）。 */
     public static final int ACT_KILL = 17;
+    /** 相对俯仰（arg = 带符号度数，抬头为负、低头为正，服务端夹到 [-90,90]）。 */
+    public static final int ACT_PITCH_BY = 18;
 
     private Net() {
     }
@@ -78,7 +86,11 @@ public final class Net {
         PayloadTypeRegistry.serverboundPlay().register(DoAction.TYPE, DoAction.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(Teleport.TYPE, Teleport.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ClickSetup.TYPE, ClickSetup.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(OpenDummyInv.TYPE, OpenDummyInv.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(DummyInvClick.TYPE, DummyInvClick.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(CareSetup.TYPE, CareSetup.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(DummyList.TYPE, DummyList.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(DummyInvData.TYPE, DummyInvData.CODEC);
 
         ServerPlayNetworking.registerGlobalReceiver(CreateDummy.TYPE, Net::onCreate);
         ServerPlayNetworking.registerGlobalReceiver(DespawnDummy.TYPE, Net::onDespawn);
@@ -86,11 +98,16 @@ public final class Net {
         ServerPlayNetworking.registerGlobalReceiver(DoAction.TYPE, Net::onAction);
         ServerPlayNetworking.registerGlobalReceiver(Teleport.TYPE, Net::onTeleport);
         ServerPlayNetworking.registerGlobalReceiver(ClickSetup.TYPE, Net::onClickSetup);
+        ServerPlayNetworking.registerGlobalReceiver(OpenDummyInv.TYPE, Net::onOpenDummyInv);
+        ServerPlayNetworking.registerGlobalReceiver(DummyInvClick.TYPE, Net::onDummyInvClick);
+        ServerPlayNetworking.registerGlobalReceiver(CareSetup.TYPE, Net::onCareSetup);
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
                 ServerPlayNetworking.send(handler.getPlayer(), buildList()));
 
         ClientPlayNetworking.registerGlobalReceiver(DummyList.TYPE, (payload, context) ->
                 context.client().execute(() -> ClientDummyCache.set(payload)));
+        ClientPlayNetworking.registerGlobalReceiver(DummyInvData.TYPE, (payload, context) ->
+                context.client().execute(() -> DummyInvClientState.set(payload)));
     }
 
     // ================= 服务端：意图处理 =================
@@ -116,17 +133,16 @@ public final class Net {
     }
 
     private static void onDespawn(DespawnDummy payload, ServerPlayNetworking.Context ctx) {
-        ServerPlayer executor = ctx.player();
-        ServerPlayer player = ServerAccess.player(payload.id());
-        if (player == null || !DummyRegistry.isDummy(player)) {
-            return;
+        UUID entityId = DummyRoster.entityIdOf(payload.id());
+        ServerPlayer player = entityId == null ? null : ServerAccess.player(entityId);
+        // 删除 = 花名册条目一并移除；离线残条目（无实体）也要能删
+        if (player != null && DummyRegistry.isDummy(player)) {
+            var backend = BackendDetector.get();
+            if (backend != null) {
+                backend.despawn(ctx.server(), player);
+            }
+            DummyRegistry.untrack(payload.id());
         }
-        var backend = BackendDetector.get();
-        if (backend != null) {
-            backend.despawn(ctx.server(), player);
-        }
-        DummyRegistry.untrack(payload.id());
-        // 删除 = 花名册条目一并移除
         DummyRoster.remove(payload.id());
         DummyPersistence.save(ctx.server());
         syncDummyList();
@@ -139,7 +155,8 @@ public final class Net {
         if (entry == null) {
             return;
         }
-        ServerPlayer player = ServerAccess.player(id);
+        UUID entityId = DummyRoster.entityIdOf(id);
+        ServerPlayer player = entityId == null ? null : ServerAccess.player(entityId);
         switch (kind) {
             case ACT_ONLINE -> {
                 if (!entry.online) {
@@ -157,6 +174,10 @@ public final class Net {
                                 entry.yaw, entry.pitch, gm, false);
                         if (d != null) {
                             DummyRegistry.track(d);
+                            // 恢复下线前捕获的背包
+                            DummyPersistence.applyInventory(d, entry.inventoryB64);
+                            FakePlayerUI.LOG.info("[fakeplayerui] roster after online: {}",
+                                    DummyRoster.ids());
                         }
                     }
                     DummyRoster.ensureOnline(entry.id, entry.name, entry.dimension,
@@ -169,20 +190,38 @@ public final class Net {
                     DummyRoster.ensureOnline(entry.id, entry.name, entry.dimension,
                             player.getX(), player.getY(), player.getZ(),
                             player.getYRot(), player.getXRot(),
-                            player.gameMode.getGameModeForPlayer().getId());
+                            player.gameMode.getGameModeForPlayer().ordinal());
+                    // 必须在 despawn 之前捕获背包（之后实体不在，save 捕获不到）
+                    entry.inventoryB64 = DummyPersistence.captureInventory(player);
                     var backend = BackendDetector.get();
                     if (backend != null) {
                         backend.despawn(server, player);
                     }
-                    DummyRegistry.untrack(id);
+                    if (entityId != null) {
+                        DummyRegistry.untrack(entityId);
+                    }
                 }
                 DummyRoster.setOffline(id);
                 FakePlayerUI.LOG.info("[fakeplayerui] roster offline {}", entry.name);
             }
             case ACT_KILL -> {
                 if (player != null) {
-                    player.kill((ServerLevel) player.level());
-                    DummyRegistry.untrack(id);
+                    // player.kill() 对哑连接假人不生效：死亡流程走不完，实体滞留
+                    // 玩家列表，之后「上线」被同名检查拦截且旧实体不消失。
+                    // 统一走 backend.despawn（移出列表+discard），与「下线」同路径；
+                    // 先刷新坐标快照并捕获背包，保证之后可再次上线原样召回
+                    DummyRoster.ensureOnline(entry.id, entry.name, entry.dimension,
+                            player.getX(), player.getY(), player.getZ(),
+                            player.getYRot(), player.getXRot(),
+                            player.gameMode.getGameModeForPlayer().ordinal());
+                    entry.inventoryB64 = DummyPersistence.captureInventory(player);
+                    var backend = BackendDetector.get();
+                    if (backend != null) {
+                        backend.despawn(server, player);
+                    }
+                    if (entityId != null) {
+                        DummyRegistry.untrack(entityId);
+                    }
                 }
                 DummyRoster.setOffline(id);
                 FakePlayerUI.LOG.info("[fakeplayerui] roster kill {}", entry.name);
@@ -195,8 +234,8 @@ public final class Net {
     }
 
     private static void onMove(MoveDummy payload, ServerPlayNetworking.Context ctx) {
-        ServerPlayer executor = ctx.player();
-        DummyState state = DummyRegistry.get(payload.id());
+        UUID entityId = DummyRoster.entityIdOf(payload.id());
+        DummyState state = entityId == null ? null : DummyRegistry.get(entityId);
         if (state == null) {
             FakePlayerUI.LOG.info("[fakeplayerui] move for untracked dummy {}", payload.id());
             return;
@@ -229,11 +268,16 @@ public final class Net {
             handleRosterAction(ctx.server(), payload.id(), payload.kind());
             return;
         }
-        ServerPlayer dummy = ServerAccess.player(payload.id());
+        // 载荷里的 id 是花名册稳定 ID：映射到当前实体 UUID 再查实体/状态
+        UUID entityId = DummyRoster.entityIdOf(payload.id());
+        if (entityId == null) {
+            return;
+        }
+        ServerPlayer dummy = ServerAccess.player(entityId);
         if (dummy == null || !DummyRegistry.isDummy(dummy)) {
             return;
         }
-        DummyState state = DummyRegistry.get(payload.id());
+        DummyState state = DummyRegistry.get(entityId);
         if (state != null && executor != null) {
             state.setExecutorId(executor.getUUID());
         }
@@ -264,14 +308,20 @@ public final class Net {
                             dummy.getGameProfile().name(), state.leftOn(), state.leftMode(),
                             state.rightOn(), state.rightMode());
                     ClickActions.fireOnceSides(dummy, state);
+                    // 立即同步：开始按钮按下态即时更新
+                    syncDummyList();
                 }
             }
             case ACT_CLICK_STOP -> {
+                FakePlayerUI.LOG.info("[fakeplayerui] act stop recv state={}",
+                        state == null ? "null" : dummy.getGameProfile().name());
                 if (state != null) {
                     state.stopClicking();
                     FakePlayerUI.LOG.info("[fakeplayerui] click stop {}",
                             dummy.getGameProfile().name());
                     ClickActions.stopAll(dummy, state);
+                    // 立即同步：开始按钮恢复未按下态
+                    syncDummyList();
                 }
             }
             case ACT_FACE -> {
@@ -282,9 +332,15 @@ public final class Net {
                 DummyActions.turnBy(dummy, (float) payload.arg());
                 fb(ctx, "key.fakeplayerui.fb.turn", dummy.getGameProfile().name());
             }
+            case ACT_PITCH_BY -> {
+                DummyActions.pitchBy(dummy, (float) payload.arg());
+                fb(ctx, "key.fakeplayerui.fb.pitch", dummy.getGameProfile().name());
+            }
             case ACT_GAMEMODE -> {
                 DummyActions.setGamemode(dummy, payload.arg());
                 fb(ctx, "key.fakeplayerui.fb.gamemode", dummy.getGameProfile().name());
+                // 立即同步：控制页的游戏模式按钮按下态即时更新
+                syncDummyList();
             }
             case ACT_CLEAR_INV -> DummyActions.clearInventory(dummy);
             default -> FakePlayerUI.LOG.warn("unknown dummy action kind {}", payload.kind());
@@ -293,7 +349,8 @@ public final class Net {
 
     /** 左右键执行配置：勾选 + 方式 + 间隔毫秒。 */
     private static void onClickSetup(ClickSetup payload, ServerPlayNetworking.Context ctx) {
-        DummyState state = DummyRegistry.get(payload.id());
+        UUID entityId = DummyRoster.entityIdOf(payload.id());
+        DummyState state = entityId == null ? null : DummyRegistry.get(entityId);
         if (state == null) {
             return;
         }
@@ -304,14 +361,53 @@ public final class Net {
         state.setLeftOn(payload.leftOn());
         state.setRightOn(payload.rightOn());
         state.setLeftMode(payload.leftMode());
-        state.setLeftMs(payload.leftMs());
+        state.setLeftTicks(payload.leftTicks());
         state.setRightMode(payload.rightMode());
-        state.setRightMs(payload.rightMs());
+        state.setRightTicks(payload.rightTicks());
+    }
+
+    /** 打开/关闭假人背包：打开时记录打开者并推送全量内容，关闭时光标物品归还。 */
+    private static void onOpenDummyInv(OpenDummyInv payload, ServerPlayNetworking.Context ctx) {
+        ServerPlayer player = ctx.player();
+        ServerPlayer dummy = ServerAccess.player(payload.entityId());
+        if (player == null || dummy == null || !DummyRegistry.isDummy(dummy)) {
+            return;
+        }
+        if (payload.open()) {
+            DummyInvOps.open(payload.entityId(), player);
+        } else {
+            DummyInvOps.close(payload.entityId());
+        }
+    }
+
+    /** 假人背包槽位点击意图：服务端权威执行后回推全量内容。 */
+    private static void onDummyInvClick(DummyInvClick payload, ServerPlayNetworking.Context ctx) {
+        if (ctx.player() == null) {
+            return;
+        }
+        DummyInvOps.click(payload.entityId(), payload.section(), payload.slot(),
+                payload.button(), payload.shift());
+    }
+
+    /** 护理开关切换：写入花名册条目、持久化并立即同步客户端显示。 */
+    private static void onCareSetup(CareSetup payload, ServerPlayNetworking.Context ctx) {
+        DummyRoster.Entry e = DummyRoster.get(payload.id());
+        if (e == null) {
+            return;
+        }
+        e.careRestock = payload.restock();
+        e.careProtect = payload.protect();
+        e.careReplace = payload.replace();
+        if (ctx.server() != null) {
+            DummyPersistence.save(ctx.server());
+        }
+        syncDummyList();
     }
 
     /** 传送移动：方向步进 或 维度+坐标。 */
     private static void onTeleport(Teleport payload, ServerPlayNetworking.Context ctx) {
-        ServerPlayer dummy = ServerAccess.player(payload.id());
+        UUID entityId = DummyRoster.entityIdOf(payload.id());
+        ServerPlayer dummy = entityId == null ? null : ServerAccess.player(entityId);
         if (dummy == null || !DummyRegistry.isDummy(dummy)) {
             return;
         }
@@ -344,13 +440,38 @@ public final class Net {
         }
     }
 
+    /** 饱食度满值（原版常量；此版本 FoodData 未提供满值 getter）。 */
+    private static final int MAX_FOOD_LEVEL = 20;
+
     private static DummyList buildList() {
         // 列表来自花名册：在线 + 下线条目都展示
         List<DummyInfo> infos = new ArrayList<>();
         for (DummyRoster.Entry e : DummyRoster.all()) {
-            infos.add(new DummyInfo(e.id, e.name, e.dimension, e.gamemode, e.online));
+            infos.add(toInfo(e));
         }
         return new DummyList(infos, BackendDetector.describe());
+    }
+
+    /**
+     * 花名册条目 → 同步载荷。
+     * 在线时从实体取实时值（血量/饱食度/游戏模式/左右键运行态），
+     * 离线或实体已不在时给零值占位。
+     */
+    private static DummyInfo toInfo(DummyRoster.Entry e) {
+        ServerPlayer player = e.entityId == null ? null : ServerAccess.player(e.entityId);
+        if (!e.online || player == null) {
+            return new DummyInfo(e.id, e.name, e.dimension, e.gamemode, false,
+                    0.0F, 0.0F, 0, 0, false, e.entityId,
+                    e.careRestock, e.careProtect, e.careReplace);
+        }
+        DummyState state = DummyRegistry.get(player.getUUID());
+        var foodData = player.getFoodData();
+        return new DummyInfo(e.id, e.name, e.dimension,
+                player.gameMode.getGameModeForPlayer().ordinal(), true,
+                player.getHealth(), player.getMaxHealth(),
+                foodData.getFoodLevel(), MAX_FOOD_LEVEL,
+                state != null && state.clickRunning(), e.entityId,
+                e.careRestock, e.careProtect, e.careReplace);
     }
 
 

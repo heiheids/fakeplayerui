@@ -1,5 +1,6 @@
 package com.heishan.fakeplayerui.core;
 
+import com.heishan.fakeplayerui.FakePlayerUI;
 import io.netty.channel.ChannelFutureListener;
 import net.minecraft.network.Connection;
 import net.minecraft.network.DisconnectionDetails;
@@ -29,6 +30,15 @@ public final class BuiltinConnection extends Connection {
 
     public BuiltinConnection() {
         super(PacketFlow.SERVERBOUND);
+        // 复刻 carpet FakeClientConnection：挂一个 EmbeddedChannel，
+        // 让 isOpen() 等查询返回 true（传送球等机制可用），且不触发真实管道。
+        try {
+            java.lang.reflect.Field f = Connection.class.getDeclaredField("channel");
+            f.setAccessible(true);
+            f.set(this, new io.netty.channel.embedded.EmbeddedChannel());
+        } catch (Throwable t) {
+            FakePlayerUI.LOG.warn("builtin connection channel init failed: {}", t.toString());
+        }
     }
 
     // —— 出向数据：全部静默丢弃 ——

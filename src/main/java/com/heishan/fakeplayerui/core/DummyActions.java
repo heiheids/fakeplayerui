@@ -40,10 +40,8 @@ public final class DummyActions {
      * @param entireStack true = 整组丢弃，false = 丢一个
      */
     public static void dropHeldItem(ServerPlayer player, boolean entireStack) {
-        // 按用户要求：走地毯指令通道；drop/dropStack 根节点不带 executes，
-        // 必须带子命令（mainhand/offhand/all/slot），否则报「不完整」
-        ClickActions.dispatch(player, DummyRegistry.get(player.getUUID()),
-                entireStack ? "dropStack mainhand" : "drop mainhand");
+        // 有 carpet 走其动作 API，无 carpet 原版掉落物生成
+        ClickActions.dropHeld(player, entireStack);
     }
 
     /** 清空背包：容器内所有物品（含副手槽）丢出。 */
@@ -116,9 +114,9 @@ public final class DummyActions {
 
     // ================= 传送移动（跟随原版 tp 精度） =================
 
-    /** 方向步进传送：相对假人朝向移动 units/16 格。dir：0前 1后 2左 3右。 */
+    /** 方向步进传送：相对假人朝向移动 units/100 格（最小精度 0.01 格）。dir：0前 1后 2左 3右。 */
     public static void tpStep(ServerPlayer player, int dir, int units) {
-        double dist = units / 16.0D;
+        double dist = units / 100.0D;
         double yawRad = Math.toRadians(player.getYRot());
         // 原版 yaw：0=南(+z)，90=西(-x)；前向量 = (-sin, cos)
         double fx = -Math.sin(yawRad);
@@ -180,6 +178,7 @@ public final class DummyActions {
     /** 面向指定正方向：直接设置 yaw（俯仰保持不变）。 */
     public static void faceYaw(ServerPlayer player, float yaw) {
         player.setYRot(yaw);
+        syncHeadRotation(player);
         FakePlayerUI.LOG.info("[fakeplayerui] face {} yaw={}", player.getGameProfile().name(), yaw);
     }
 
@@ -192,7 +191,35 @@ public final class DummyActions {
             yaw += 360.0F;
         }
         player.setYRot(yaw);
+        syncHeadRotation(player);
         FakePlayerUI.LOG.info("[fakeplayerui] turn {} by {} -> yaw={}",
                 player.getGameProfile().name(), degrees, yaw);
+    }
+
+    /** 相对俯仰：degrees 带符号（抬头为负、低头为正），夹到原版范围 [-90,90]。 */
+    public static void pitchBy(ServerPlayer player, float degrees) {
+        float pitch = player.getXRot() + degrees;
+        if (pitch < -90.0F) {
+            pitch = -90.0F;
+        }
+        if (pitch > 90.0F) {
+            pitch = 90.0F;
+        }
+        player.setXRot(pitch);
+        syncHeadRotation(player);
+        FakePlayerUI.LOG.info("[fakeplayerui] pitch {} by {} -> {}",
+                player.getGameProfile().name(), degrees, pitch);
+    }
+
+    /** 朝向变化后广播头部旋转包（复刻 carpet：客户端假人头部才会跟着转）。 */
+    private static void syncHeadRotation(ServerPlayer player) {
+        try {
+            byte head = (byte) (player.getYRot() * 256 / 360);
+            player.level().getServer().getPlayerList().broadcastAll(
+                    new net.minecraft.network.protocol.game.ClientboundRotateHeadPacket(player, head),
+                    player.level().dimension());
+        } catch (Throwable t) {
+            FakePlayerUI.LOG.warn("head rotation sync failed: {}", t.toString());
+        }
     }
 }

@@ -3,6 +3,7 @@ package com.heishan.fakeplayerui.client;
 import com.heishan.fakeplayerui.FakePlayerUI;
 import com.heishan.fakeplayerui.config.UiConfig;
 import com.heishan.fakeplayerui.net.ClientDummyCache;
+import com.heishan.fakeplayerui.net.DummyInvClientState;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -18,9 +19,11 @@ public final class FakePlayerUIClient implements ClientModInitializer {
         DummyKeys.register();
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> DummyKeys.poll());
+        ClientTickEvents.END_CLIENT_TICK.register(client -> DummyInvWatcher.poll());
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             ClientDummyCache.clear();
+            DummyInvClientState.clear();
             FakePlayerUI.LOG.info("client disconnected, dummy cache cleared");
         });
 

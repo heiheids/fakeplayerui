@@ -13,11 +13,12 @@ import net.minecraft.network.chat.Component;
  */
 public final class CreateDummyScreen extends Screen {
 
-    /** 游戏模式语言键（序号与 GameType.values() 一致，见 Net.gameTypeOf）。 */
+    /** 游戏模式语言键（序号必须与 GameType.values() 顺序一致：
+     *  生存/创造/冒险/旁观——服务端按 values()[idx] 解读，错位会把「生存」造成创造）。 */
     private static final String[] GAMEMODE_KEYS = {
-            "key.fakeplayerui.gamemode.adventure",
             "key.fakeplayerui.gamemode.survival",
             "key.fakeplayerui.gamemode.creative",
+            "key.fakeplayerui.gamemode.adventure",
             "key.fakeplayerui.gamemode.spectator"
     };
 
@@ -25,7 +26,7 @@ public final class CreateDummyScreen extends Screen {
     private static final int GAP = 4;
 
     private final Screen parent;
-    private int gamemodeIndex = 1; // 默认生存
+    private int gamemodeIndex = 0; // 默认生存（values() 第 0 位）
     private boolean op;
     private int panelLeft;
     private int panelWidth;

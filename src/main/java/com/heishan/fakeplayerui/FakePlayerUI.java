@@ -40,8 +40,12 @@ public final class FakePlayerUI implements ModInitializer {
             DummyPersistence.load(server);
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
-            if (UiConfig.dummyAutoLogin()) {
+            // 正常退出存档（退回标题/关闭游戏）与关服都走这里：直接保存一次，
+            // 不依赖周期窗口，操作完立即退出也不丢（仅当本会话有假人活动或
+            // 用户主动清空过才写盘，防关机流程把文件覆盖为空）
+            if (DummyRegistry.everTracked() || DummyRegistry.clearedEmpty()) {
                 DummyPersistence.save(server);
+                LOG.info("[fakeplayerui] server stopping: roster saved directly");
             }
         });
         LOG.info("initialized, fake player backend: {}", BackendDetector.describe());
