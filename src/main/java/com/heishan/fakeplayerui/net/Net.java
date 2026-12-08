@@ -118,7 +118,9 @@ public final class Net {
             return;
         }
         String name = sanitizeName(payload.name());
-        GameType gamemode = gameTypeOf(payload.gamemode());
+        // Summoned mode follows the summoner's current game mode (server-authoritative: the client cannot read its own
+        // game mode; the gamemode field in the payload is only a protocol placeholder and no longer participates in the decision)
+        GameType gamemode = executor.gameMode.getGameModeForPlayer();
         var backend = BackendDetector.get();
         if (backend == null) {
             return;

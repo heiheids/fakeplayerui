@@ -8,6 +8,10 @@ backups/
 _analysis/
 地毯模组附属假人UI工程备份.txt
 
+# NeoForge 版工程（独立 git 树，neoforge 分支，不混入 Fabric 仓库）
+地毯模组附属假人UI-NeoForge/
+地毯模组附属假人UI-NeoForge-1.21.1/
+
 # 编译期第三方 jar（从各自模组作者处获取，不随仓库分发）
 libs/
 
