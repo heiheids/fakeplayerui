@@ -1,7 +1,7 @@
 package com.heishan.fakeplayerui.client.gui;
 
 import com.heishan.fakeplayerui.client.DummySend;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -36,7 +36,7 @@ public final class CreateDummyScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor gfx, int mouseX, int mouseY, float delta) {
+    public void renderBackground(GuiGraphics gfx, int mouseX, int mouseY, float delta) {
         // 不绘制背景遮罩/模糊
     }
 
@@ -71,7 +71,7 @@ public final class CreateDummyScreen extends Screen {
         addRenderableWidget(Button.builder(Component.translatable("key.fakeplayerui.spawn"), b -> {
             String name = nameField == null ? "" : nameField.getValue();
             spawnAtSelf(name);
-            this.minecraft.setScreenAndShow(parent);
+            this.minecraft.setScreen(parent);
         }).bounds(panelLeft, y, w2, H).build());
         addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> this.onClose())
                 .bounds(panelLeft + w2 + GAP, y, w2, H).build());
@@ -98,17 +98,17 @@ public final class CreateDummyScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor gfx, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(gfx, mouseX, mouseY, delta);
-        gfx.centeredText(this.font, this.title, this.width / 2, panelTop - 26, 0xFFFFFFFF);
-        gfx.centeredText(this.font, Component.translatable("key.fakeplayerui.createhint"),
+    public void render(GuiGraphics gfx, int mouseX, int mouseY, float delta) {
+        super.render(gfx, mouseX, mouseY, delta);
+        gfx.drawCenteredString(this.font, this.title, this.width / 2, panelTop - 26, 0xFFFFFFFF);
+        gfx.drawCenteredString(this.font, Component.translatable("key.fakeplayerui.createhint"),
                 this.width / 2, panelTop - 14, 0xFFA0A0A0);
     }
 
     @Override
     public void onClose() {
         if (this.minecraft != null) {
-            this.minecraft.setScreenAndShow(parent);
+            this.minecraft.setScreen(parent);
         }
     }
 }

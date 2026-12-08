@@ -5,11 +5,10 @@ import com.heishan.fakeplayerui.net.ClientDummyCache;
 import com.heishan.fakeplayerui.net.Net;
 import com.heishan.fakeplayerui.net.Payloads.DummyInfo;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 
 import java.util.HashMap;
@@ -23,7 +22,7 @@ import java.util.function.Consumer;
  * <p>左侧为 tp 式移动：方向选择 + 距离（1/100 格精度，最小 0.01 格）步进传送，
  * 以及维度选择 + 坐标的远程传送；右侧为一次性动作与左右键工作方式配置。
  *
- * <p>本界面不暂停游戏、不绘制遮罩背景（{@link #isPauseScreen()} / {@link #extractBackground}），
+ * <p>本界面不暂停游戏、不绘制遮罩背景（{@link #isPauseScreen()} / {@link #renderBackground}），
  * 开着界面时相机静止，不影响玩家自身活动。
  */
 public final class ControlScreen extends Screen {
@@ -102,19 +101,19 @@ public final class ControlScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor gfx, int mouseX, int mouseY, float delta) {
+    public void renderBackground(GuiGraphics gfx, int mouseX, int mouseY, float delta) {
         // 不绘制任何背景遮罩/模糊：世界画面原样透出，中央可见假人
     }
 
     // ================= 键盘：T 仅用于拦截原版聊天 =================
 
     @Override
-    public boolean keyPressed(KeyEvent event) {
-        if (event.keycode() == com.mojang.blaze3d.platform.InputConstants.KEY_T
-                || event.key() == 't' || event.key() == 'T') {
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        // T 仅用于拦截原版聊天：1.21.1 为 GLFW 输入，键值通道即可判定
+        if (keyCode == com.mojang.blaze3d.platform.InputConstants.KEY_T) {
             return true;
         }
-        return super.keyPressed(event);
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     // ================= 布局 =================
@@ -402,18 +401,18 @@ public final class ControlScreen extends Screen {
                 b -> DummySend.action(dummy.id(), Net.ACT_TELEPORT_TO_EXECUTOR, 0))
                 .bounds(colLeft, y, halfW, H).build());
         addRenderableWidget(Button.builder(Component.translatable("key.fakeplayerui.back"),
-                b -> this.minecraft.setScreenAndShow(parent))
+                b -> this.minecraft.setScreen(parent))
                 .bounds(colLeft + halfW + GAP, y, halfW, H).build());
         y += H + GAP;
 
         // 关闭（回游戏）/ 杀死假人（半宽，两个一排）
         addRenderableWidget(Button.builder(Component.translatable("key.fakeplayerui.closegame"),
-                b -> this.minecraft.setScreenAndShow(null))
+                b -> this.minecraft.setScreen(null))
                 .bounds(colLeft, y, halfW, H).build());
         addRenderableWidget(Button.builder(Component.translatable("key.fakeplayerui.kill"),
                 b -> {
                     DummySend.action(dummy.id(), Net.ACT_KILL, 0);
-                    this.minecraft.setScreenAndShow(parent);
+                    this.minecraft.setScreen(parent);
                 })
                 .bounds(colLeft + halfW + GAP, y, halfW, H).build());
     }
@@ -546,8 +545,8 @@ public final class ControlScreen extends Screen {
     // ================= 渲染 =================
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor gfx, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(gfx, mouseX, mouseY, delta);
+    public void render(GuiGraphics gfx, int mouseX, int mouseY, float delta) {
+        super.render(gfx, mouseX, mouseY, delta);
         // 渲染心跳日志（每秒一条）：证明界面确实在被绘制
         long now = System.currentTimeMillis();
         if (now - lastRenderLog > 1000) {
@@ -572,7 +571,7 @@ public final class ControlScreen extends Screen {
             lastPitch = pitch;
         }
 
-        gfx.centeredText(this.font,
+        gfx.drawCenteredString(this.font,
                 Component.translatable("key.fakeplayerui.controlof")
                         .append(Component.literal(" " + dummy.name())),
                 this.width / 2, 12, 0xFFFFFFFF);
@@ -587,8 +586,8 @@ public final class ControlScreen extends Screen {
             int w2 = this.font.width(foodText);
             int gap = 60;
             int startX = (this.width - w1 - gap - w2) / 2;
-            gfx.centeredText(this.font, hpText, startX + w1 / 2, 26, 0xFFFFFFFF);
-            gfx.centeredText(this.font, foodText, startX + w1 + gap + w2 / 2, 26, 0xFFFFFFFF);
+            gfx.drawCenteredString(this.font, hpText, startX + w1 / 2, 26, 0xFFFFFFFF);
+            gfx.drawCenteredString(this.font, foodText, startX + w1 + gap + w2 / 2, 26, 0xFFFFFFFF);
         }
         // 控件均由原版 Button/EditBox 绘制，界面只补标题与状态行
     }
@@ -602,7 +601,7 @@ public final class ControlScreen extends Screen {
     @Override
     public void onClose() {
         if (this.minecraft != null) {
-            this.minecraft.setScreenAndShow(parent);
+            this.minecraft.setScreen(parent);
         }
     }
 }

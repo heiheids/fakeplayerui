@@ -4,13 +4,9 @@ import com.heishan.fakeplayerui.FakePlayerUI;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ClientInformation;
-import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
-import net.minecraft.server.players.NameAndId;
-import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.player.ChatVisiblity;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
@@ -25,6 +21,16 @@ import java.util.UUID;
  */
 public final class BuiltinBackend implements FakePlayerBackend {
 
+    /** spawn 进行中的假人 UUID：placeNewPlayer 内部会触发登录事件，
+     *  此时 track 还没执行，下游需据此跳过假玩家（无真实网络通道）。 */
+    private static final java.util.Set<java.util.UUID> SPAWNING =
+            java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** 该 UUID 是否正在 spawn 中。 */
+    public static boolean isSpawning(java.util.UUID id) {
+        return SPAWNING.contains(id);
+    }
+
     @Override
     public String id() {
         return "builtin";
@@ -33,6 +39,7 @@ public final class BuiltinBackend implements FakePlayerBackend {
     @Override
     public ServerPlayer spawn(MinecraftServer server, ServerLevel level, String name,
                               Vec3 pos, float yaw, float pitch, GameType gamemode, boolean op) {
+        UUID spawnId = null;
         try {
             GameProfile profile = new GameProfile(UUID.randomUUID(), name);
             // 复刻 carpet EntityPlayerMPFake.createFake 的入列顺序：
@@ -40,11 +47,19 @@ public final class BuiltinBackend implements FakePlayerBackend {
             // 入列之后才能 teleport / 改游戏模式（入列前 connection 为 null 会 NPE）。
             ServerPlayer player = new ServerPlayer(server, level, profile,
                     ClientInformation.createDefault());
+            spawnId = player.getUUID();
+            SPAWNING.add(spawnId);
             BuiltinConnection conn = new BuiltinConnection();
+            // NeoForge checkPacket 按连接校验载荷通道：假连接没有真实握手/协商，
+            // 不挂通道注册表的话任何模组向假人 sendToPlayer 都会抛 UnsupportedOperationException
+            // （中断 spawn、崩 tick 循环）。configureMockConnection 正是 NeoForge 给
+            // 模拟连接挂全量 PAYLOAD_REGISTRATIONS 的入口，必须在 placeNewPlayer 前调用
+            // （登录事件在其内部触发，其他模组会在那一刻向新玩家发包）
+            net.neoforged.neoforge.network.registration.NetworkRegistry.configureMockConnection(conn);
             CommonListenerCookie cookie = new CommonListenerCookie(profile, 0,
                     player.clientInformation(), false);
             server.getPlayerList().placeNewPlayer(conn, player, cookie);
-            player.teleportTo(level, pos.x, pos.y, pos.z, java.util.Set.of(), yaw, pitch, true);
+            player.teleportTo(level, pos.x, pos.y, pos.z, java.util.Set.<net.minecraft.world.entity.RelativeMovement>of(), yaw, pitch);
             // 同维度传送不会走跨维度添加流程：显式 addDuringTeleport
             // 把实体注册进世界的实体管理/ tick 列表（否则假人不被 tick：
             // 无重力、不拾取、挖掘累计失效）
@@ -58,7 +73,7 @@ public final class BuiltinBackend implements FakePlayerBackend {
             unset.invoke(player);
             player.gameMode.changeGameModeForPlayer(gamemode);
             if (op) {
-                server.getPlayerList().op(new NameAndId(profile));
+                server.getPlayerList().op(profile);
             }
             FakePlayerUI.LOG.info("builtin fake player spawned: '{}' at {}", name, pos);
             return player;
@@ -66,6 +81,11 @@ public final class BuiltinBackend implements FakePlayerBackend {
             FakePlayerUI.LOG.error("builtin fake player spawn failed for '{}': {}",
                     name, t.toString(), t);
             return null;
+        } finally {
+            // 登录事件在 placeNewPlayer 内同步触发，此处清理保证守卫不残留
+            if (spawnId != null) {
+                SPAWNING.remove(spawnId);
+            }
         }
     }
 
@@ -83,9 +103,5 @@ public final class BuiltinBackend implements FakePlayerBackend {
         }
     }
 
-    /** 假人用的默认客户端信息（界面参数对假人无实际意义，取无害默认值）。 */
-    private static ClientInformation defaultClientInformation() {
-        return new ClientInformation("en_us", 8, ChatVisiblity.FULL, true, 0,
-                HumanoidArm.RIGHT, false, false, ParticleStatus.ALL);
-    }
+    /** 假人用的默认客户端信息直接取原版 createDefault（见 spawn）。 */
 }

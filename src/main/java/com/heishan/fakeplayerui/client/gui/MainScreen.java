@@ -4,7 +4,7 @@ import com.heishan.fakeplayerui.client.DummySend;
 import com.heishan.fakeplayerui.config.UiConfig;
 import com.heishan.fakeplayerui.net.ClientDummyCache;
 import com.heishan.fakeplayerui.net.Payloads.DummyInfo;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -45,7 +45,7 @@ public final class MainScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor gfx, int mouseX, int mouseY, float delta) {
+    public void renderBackground(GuiGraphics gfx, int mouseX, int mouseY, float delta) {
         // 不绘制背景遮罩/模糊
     }
 
@@ -121,7 +121,7 @@ public final class MainScreen extends Screen {
         // --- 底部：创建 / 假人随游戏登录 / 语言 / 完成 ---
         int w4 = (panelWidth - 3 * GAP) / 4;
         addRenderableWidget(Button.builder(Component.translatable("key.fakeplayerui.create"), b -> {
-            this.minecraft.setScreenAndShow(new CreateDummyScreen(this));
+            this.minecraft.setScreen(new CreateDummyScreen(this));
         }).bounds(panelLeft, y, w4, H).build());
 
         addRenderableWidget(Button.builder(
@@ -169,7 +169,7 @@ public final class MainScreen extends Screen {
         }
         com.heishan.fakeplayerui.FakePlayerUI.LOG.info(
                 "[fakeplayerui] open control screen for {}", info.name());
-        this.minecraft.setScreenAndShow(new ControlScreen(this, info));
+        this.minecraft.setScreen(new ControlScreen(this, info));
     }
 
     /** 重建控件（沿用 groundline 验证过的 clearWidgets+init 模式）。 */
@@ -179,8 +179,8 @@ public final class MainScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor gfx, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(gfx, mouseX, mouseY, delta);
+    public void render(GuiGraphics gfx, int mouseX, int mouseY, float delta) {
+        super.render(gfx, mouseX, mouseY, delta);
         // 列表版本变化（创建/删除/自动登录推送）时即时重建控件
         long rev = ClientDummyCache.revision();
         if (rev != lastRevision && !refreshPending) {
@@ -191,17 +191,17 @@ public final class MainScreen extends Screen {
                 refresh();
             });
         }
-        gfx.centeredText(this.font, this.title, this.width / 2, panelTop - 44, 0xFFFFFFFF);
-        gfx.centeredText(this.font,
+        gfx.drawCenteredString(this.font, this.title, this.width / 2, panelTop - 44, 0xFFFFFFFF);
+        gfx.drawCenteredString(this.font,
                 Component.translatable("key.fakeplayerui.backend")
                         .append(Component.translatable(ClientDummyCache.backendKey())),
                 this.width / 2, panelTop - 32, 0xFFA0A0A0);
         if (ClientDummyCache.list().isEmpty()) {
             // 空列表：只画居中的空提示，画在行区域内，避免与底部按钮重叠
-            gfx.centeredText(this.font, Component.translatable("key.fakeplayerui.empty"),
+            gfx.drawCenteredString(this.font, Component.translatable("key.fakeplayerui.empty"),
                     this.width / 2, panelTop + 7, 0xFFA0A0A0);
         } else {
-            gfx.centeredText(this.font, Component.translatable("key.fakeplayerui.hint"),
+            gfx.drawCenteredString(this.font, Component.translatable("key.fakeplayerui.hint"),
                     this.width / 2, panelTop - 20, 0xFFA0A0A0);
         }
     }
@@ -209,7 +209,7 @@ public final class MainScreen extends Screen {
     @Override
     public void onClose() {
         if (this.minecraft != null) {
-            this.minecraft.setScreenAndShow(parent);
+            this.minecraft.setScreen(parent);
         }
     }
 }

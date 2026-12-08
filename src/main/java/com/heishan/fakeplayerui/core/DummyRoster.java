@@ -89,16 +89,16 @@ public final class DummyRoster {
 
     /** 登记/刷新条目（track 时调用）：按名字稳定键合并，绝不新增重复。 */
     public static Entry ensureOnline(net.minecraft.server.level.ServerPlayer player) {
-        UUID stable = stableId(player.getGameProfile().name());
+        UUID stable = stableId(player.getGameProfile().getName());
         Entry e = ENTRIES.computeIfAbsent(stable, k -> new Entry(k,
-                player.getGameProfile().name(),
-                player.level().dimension().identifier().toString(),
+                player.getGameProfile().getName(),
+                player.level().dimension().location().toString(),
                 player.getX(), player.getY(), player.getZ(),
                 player.getYRot(), player.getXRot(),
                 // 与读取侧 GameType.values()[gamemode] 保持同一 ordinal 空间
                 player.gameMode.getGameModeForPlayer().ordinal(), true));
-        e.name = player.getGameProfile().name();
-        e.dimension = player.level().dimension().identifier().toString();
+        e.name = player.getGameProfile().getName();
+        e.dimension = player.level().dimension().location().toString();
         e.x = player.getX();
         e.y = player.getY();
         e.z = player.getZ();
@@ -157,6 +157,18 @@ public final class DummyRoster {
     }
 
     /** 重建条目列表用于持久化。 */
+    /**
+     * 复位所有在线标志。
+     * 花名册落盘时带着 online=true，但新服务端上并没有实体；
+     * 不复位的话过期标志会让主界面「上线」与自动加载全部空转
+     * （退出存档重进后假人无法再上线的根因）。
+     */
+    public static void resetOnlineFlags() {
+        for (Entry e : ENTRIES.values()) {
+            e.online = false;
+        }
+    }
+
     public static List<Entry> toList() {
         return new ArrayList<>(ENTRIES.values());
     }

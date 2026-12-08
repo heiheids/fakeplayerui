@@ -63,7 +63,7 @@ public final class DummyCare {
 
     /** 主手与副手各跑一遍。 */
     public static void tickBoth(ServerPlayer dummy) {
-        tick(dummy, dummy.getInventory().getSelectedSlot(), false);
+        tick(dummy, dummy.getInventory().selected, false);
         tick(dummy, 0, true);
     }
 

@@ -7,17 +7,14 @@ import com.heishan.fakeplayerui.FakePlayerUI;
 import com.heishan.fakeplayerui.config.UiConfig;
 import com.heishan.fakeplayerui.net.Net;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
-import net.minecraft.world.ItemStackWithSlot;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.level.storage.TagValueOutput;
-import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.phys.Vec3;
 
 import java.io.ByteArrayInputStream;
@@ -79,7 +76,7 @@ public final class DummyPersistence {
                 // 花名册以「名字派生的稳定 UUID」为键，state.id() 是实体 UUID，
                 // 不能直接查（此前错配导致本刷新块从未执行，背包/坐标全部丢失）
                 DummyRoster.Entry e = DummyRoster.get(
-                        DummyRoster.stableId(player.getGameProfile().name()));
+                        DummyRoster.stableId(player.getGameProfile().getName()));
                 if (e != null) {
                     e.x = player.getX();
                     e.y = player.getY();
@@ -155,25 +152,41 @@ public final class DummyPersistence {
                     DummyRoster.loadFrom(entries);
                 }
             }
+            // 落盘时带着 online=true，但本服务端上没有实体：先记下该上线的名字，
+            // 再复位过期标志，否则「上线」按钮与自动加载都会被旧标志挡住
+            List<String> savedOnline = new ArrayList<>();
+            for (DummyRoster.Entry e : DummyRoster.toList()) {
+                if (e.online) {
+                    savedOnline.add(e.name);
+                }
+            }
+            DummyRoster.resetOnlineFlags();
             if (!UiConfig.dummyAutoLogin()) {
                 Net.syncDummyList();
                 return;
             }
-            spawnOnline(server);
+            spawnOnline(server, savedOnline);
         } catch (Throwable t) {
             FakePlayerUI.LOG.warn("[fakeplayerui] load roster failed: {}", t.toString());
         }
     }
 
-    /** 生成花名册中所有上线条目（启动自动加载与「上线」按钮共用）。 */
-    public static void spawnOnline(MinecraftServer server) {
+    /** 生成落盘时在线的条目（启动自动加载用；名单由 load 在复位标志前捕获）。 */
+    public static void spawnOnline(MinecraftServer server, List<String> savedOnline) {
         var backend = BackendDetector.get();
         if (backend == null) {
             return;
         }
         int spawned = 0;
-        for (DummyRoster.Entry e : DummyRoster.toList()) {
-            if (!e.online) {
+        for (String name : savedOnline) {
+            DummyRoster.Entry e = null;
+            for (DummyRoster.Entry c : DummyRoster.toList()) {
+                if (c.name.equals(name)) {
+                    e = c;
+                    break;
+                }
+            }
+            if (e == null) {
                 continue;
             }
             if (server.getPlayerList().getPlayerByName(e.name) != null) {
@@ -205,16 +218,15 @@ public final class DummyPersistence {
     /**
      * 捕获玩家背包 → Base64 压缩 NBT。
      * 序列化与原版玩家存档同一配方：
-     * {@code TagValueOutput.list("Inventory", ItemStackWithSlot.CODEC)} +
-     * {@code SelectedItemSlot}；读取侧见 {@link #applyInventory}。
+     * {@code Inventory.save(ListTag)} + {@code SelectedItemSlot}；
+     * 读取侧见 {@link #applyInventory}。
      */
     public static String captureInventory(ServerPlayer player) {
         try {
-            TagValueOutput out = TagValueOutput.createWithContext(
-                    ProblemReporter.DISCARDING, player.registryAccess());
-            player.getInventory().save(out.list("Inventory", ItemStackWithSlot.CODEC));
-            out.putInt("SelectedItemSlot", player.getInventory().getSelectedSlot());
-            CompoundTag tag = out.buildResult();
+            CompoundTag tag = new CompoundTag();
+            ListTag inv = player.getInventory().save(new ListTag());
+            tag.put("Inventory", inv);
+            tag.putInt("SelectedItemSlot", player.getInventory().selected);
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
             NbtIo.writeCompressed(tag, bos);
             return Base64.getEncoder().encodeToString(bos.toByteArray());
@@ -235,12 +247,13 @@ public final class DummyPersistence {
                          new ByteArrayInputStream(Base64.getDecoder().decode(b64))) {
                 tag = NbtIo.readCompressed(in, NbtAccounter.unlimitedHeap());
             }
-            ValueInput input = TagValueInput.create(
-                    ProblemReporter.DISCARDING, player.registryAccess(), tag);
-            player.getInventory().load(input.listOrEmpty("Inventory", ItemStackWithSlot.CODEC));
-            player.getInventory().setSelectedSlot(input.getIntOr("SelectedItemSlot", 0));
+            ListTag inv = tag.getList("Inventory", Tag.TAG_COMPOUND);
+            player.getInventory().load(inv);
+            player.getInventory().selected = (
+                    tag.contains("SelectedItemSlot", Tag.TAG_INT)
+                            ? tag.getInt("SelectedItemSlot") : 0);
             FakePlayerUI.LOG.info("[fakeplayerui] inventory restored for {}",
-                    player.getGameProfile().name());
+                    player.getGameProfile().getName());
         } catch (Throwable t) {
             FakePlayerUI.LOG.warn("[fakeplayerui] apply inventory failed: {}", t.toString());
         }
@@ -249,7 +262,7 @@ public final class DummyPersistence {
     /** 按维度标识找世界，找不到返回 null。 */
     public static ServerLevel findLevel(MinecraftServer server, String dimensionId) {
         for (ServerLevel level : server.getAllLevels()) {
-            if (level.dimension().identifier().toString().equals(dimensionId)) {
+            if (level.dimension().location().toString().equals(dimensionId)) {
                 return level;
             }
         }

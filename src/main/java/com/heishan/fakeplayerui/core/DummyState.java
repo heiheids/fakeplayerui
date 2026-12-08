@@ -1,6 +1,5 @@
 package com.heishan.fakeplayerui.core;
 
-import net.minecraft.world.entity.player.Input;
 
 import java.util.UUID;
 
@@ -74,6 +73,26 @@ public final class DummyState {
     private boolean leftHolding;
     /** 右键是否正处于按住（continuous）状态。 */
     private boolean rightHolding;
+
+    /** 移动输入只读访问器（1.21.1 无 Input 记录，注册表直接取用）。 */
+    public boolean moveForward() {
+        return forward;
+    }
+
+    /** 移动输入只读访问器。 */
+    public boolean moveBackward() {
+        return backward;
+    }
+
+    /** 移动输入只读访问器。 */
+    public boolean moveLeft() {
+        return left;
+    }
+
+    /** 移动输入只读访问器。 */
+    public boolean moveRight() {
+        return right;
+    }
 
     public boolean leftHolding() {
         return leftHolding;
@@ -276,7 +295,4 @@ public final class DummyState {
     }
 
     /** 生成当前持续意图对应的原版输入记录（跳跃为一次性动作，不进入输入）。 */
-    public Input toInput() {
-        return new Input(forward, backward, left, right, false, sneak, sprint);
-    }
 }

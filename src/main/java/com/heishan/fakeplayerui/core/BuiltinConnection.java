@@ -47,14 +47,6 @@ public final class BuiltinConnection extends Connection {
     }
 
     @Override
-    public void send(Packet<?> packet, ChannelFutureListener listener) {
-    }
-
-    @Override
-    public void send(Packet<?> packet, ChannelFutureListener listener, boolean flush) {
-    }
-
-    @Override
     public void flushChannel() {
     }
 

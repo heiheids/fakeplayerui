@@ -30,7 +30,7 @@ public final class DummyActions {
                 .min(Comparator.comparingDouble(player::distanceToSqr))
                 .ifPresentOrElse(target -> {
                     player.attack(target);
-                    player.resetOnlyAttackStrengthTicker();
+                    player.resetAttackStrengthTicker();
                 }, () -> FakePlayerUI.LOG.debug("no attack target in range"));
     }
 
@@ -71,7 +71,7 @@ public final class DummyActions {
             dropped++;
         }
         FakePlayerUI.LOG.info("[fakeplayerui] clearInventory {} dropped={}",
-                player.getGameProfile().name(), dropped);
+                player.getGameProfile().getName(), dropped);
     }
 
     /** 主副手交换。 */
@@ -86,7 +86,7 @@ public final class DummyActions {
     public static void selectHotbarSlot(ServerPlayer player, int slot) {
         int size = player.getInventory().getContainerSize();
         int clamped = Math.max(0, Math.min(size - 1, slot));
-        player.getInventory().setSelectedSlot(clamped);
+        player.getInventory().selected = (clamped);
     }
 
     /** 相对转身：deltaYaw 度，正值向左。 */
@@ -133,13 +133,14 @@ public final class DummyActions {
         double tz = player.getZ() + dz * dist;
         player.teleportTo(tx, player.getY(), tz);
         FakePlayerUI.LOG.info("[fakeplayerui] tpStep {} dir={} units={} -> ({}, {})",
-                player.getGameProfile().name(), dir, units, tx, tz);
+                player.getGameProfile().getName(), dir, units, tx, tz);
     }
 
     /** 维度+坐标远程传送：dimIndex -1 本维度 / 0 主世界 / 1 下界 / 2 末地。 */
     public static void tpToDimension(ServerPlayer player, int dimIndex,
                                      double x, double y, double z) {
-        net.minecraft.server.level.ServerLevel target = player.level();
+        net.minecraft.server.level.ServerLevel target =
+                (net.minecraft.server.level.ServerLevel) player.level();
         if (dimIndex >= 0) {
             var server = ServerAccess.get();
             if (server == null) {
@@ -156,10 +157,11 @@ public final class DummyActions {
                 target = lvl;
             }
         }
-        player.teleportTo(target, x, y, z, java.util.Set.of(),
-                player.getYRot(), player.getXRot(), false);
+        player.teleportTo(target, x, y, z,
+                java.util.Set.<net.minecraft.world.entity.RelativeMovement>of(),
+                player.getYRot(), player.getXRot());
         FakePlayerUI.LOG.info("[fakeplayerui] tpTo {} dim={} -> ({}, {}, {})",
-                player.getGameProfile().name(), dimIndex, x, y, z);
+                player.getGameProfile().getName(), dimIndex, x, y, z);
     }
 
     // ================= 朝向 =================
@@ -171,7 +173,7 @@ public final class DummyActions {
         if (type != null) {
             player.setGameMode(type);
             FakePlayerUI.LOG.info("[fakeplayerui] gamemode {} -> {}",
-                    player.getGameProfile().name(), type);
+                    player.getGameProfile().getName(), type);
         }
     }
 
@@ -179,7 +181,7 @@ public final class DummyActions {
     public static void faceYaw(ServerPlayer player, float yaw) {
         player.setYRot(yaw);
         syncHeadRotation(player);
-        FakePlayerUI.LOG.info("[fakeplayerui] face {} yaw={}", player.getGameProfile().name(), yaw);
+        FakePlayerUI.LOG.info("[fakeplayerui] face {} yaw={}", player.getGameProfile().getName(), yaw);
     }
 
     /** 相对转身：degrees 带符号（左转为负、右转为正）。 */
@@ -193,7 +195,7 @@ public final class DummyActions {
         player.setYRot(yaw);
         syncHeadRotation(player);
         FakePlayerUI.LOG.info("[fakeplayerui] turn {} by {} -> yaw={}",
-                player.getGameProfile().name(), degrees, yaw);
+                player.getGameProfile().getName(), degrees, yaw);
     }
 
     /** 相对俯仰：degrees 带符号（抬头为负、低头为正），夹到原版范围 [-90,90]。 */
@@ -208,7 +210,7 @@ public final class DummyActions {
         player.setXRot(pitch);
         syncHeadRotation(player);
         FakePlayerUI.LOG.info("[fakeplayerui] pitch {} by {} -> {}",
-                player.getGameProfile().name(), degrees, pitch);
+                player.getGameProfile().getName(), degrees, pitch);
     }
 
     /** 朝向变化后广播头部旋转包（复刻 carpet：客户端假人头部才会跟着转）。 */

@@ -2,7 +2,6 @@ package com.heishan.fakeplayerui.core;
 
 import com.heishan.fakeplayerui.FakePlayerUI;
 import com.heishan.fakeplayerui.net.Net;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -33,6 +32,11 @@ public final class DummyRegistry {
     /** 用户是否主动删空过（只有主动删空才允许写空文件）。 */
     private static boolean clearedEmpty;
 
+    /** 是否本模组登记的假人（注册表键即假人 UUID）。 */
+    public static boolean isDummy(UUID id) {
+        return STATES.containsKey(id);
+    }
+
     public static boolean everTracked() {
         return everTracked;
     }
@@ -49,9 +53,9 @@ public final class DummyRegistry {
     private DummyRegistry() {
     }
 
-    /** 在服务端初始化阶段调用一次，挂接 tick。 */
-    public static void init() {
-        ServerTickEvents.END_SERVER_TICK.register(DummyRegistry::tick);
+    /** 游戏总线入口（ServerTickEvent.Post）：驱动注册表循环。 */
+    public static void serverTick(net.minecraft.server.MinecraftServer server) {
+        tick(server);
     }
 
     /** 登记一个新假人。 */
@@ -61,7 +65,7 @@ public final class DummyRegistry {
         // 花名册登记/刷新（在线，按名字稳定键合并）
         DummyRoster.ensureOnline(player);
         FakePlayerUI.LOG.info("[fakeplayerui] track {} ({}), registry size={}",
-                player.getGameProfile().name(), player.getUUID(), STATES.size());
+                player.getGameProfile().getName(), player.getUUID(), STATES.size());
         Net.syncDummyList();
     }
 
@@ -124,7 +128,7 @@ public final class DummyRegistry {
                     lastTickCheck = nowMs;
                     FakePlayerUI.LOG.info(
                             "[fakeplayerui] tickcheck {} removed={} onGround={} y={} xz={}/{} rot={}/{} inv={} gm={} flying={}",
-                            player.getGameProfile().name(), player.isRemoved(),
+                            player.getGameProfile().getName(), player.isRemoved(),
                             player.onGround(), player.getY(),
                             player.getX(), player.getZ(),
                             player.getYRot(), player.getXRot(),
@@ -139,20 +143,18 @@ public final class DummyRegistry {
                 // ServerGamePacketListenerImpl.tick() 驱动；假人的哑连接不被服务端驱动，
                 // 所以必须像 carpet 那样手动调（carpet：super.tick() + doTick()）。
                 // 此前只调 player.tick()，travel 从未执行 → y 永远不变、跳跃无效。
-                net.minecraft.world.entity.player.Input input = state.toInput();
-                player.setLastClientInput(input);
                 player.setShiftKeyDown(state.sneak());
                 if (state.consumeJump()) {
                     player.jumpFromGround();
                     FakePlayerUI.LOG.info("[fakeplayerui] jump {} onGround={} y={}",
-                            player.getGameProfile().name(), player.onGround(), player.getY());
+                            player.getGameProfile().getName(), player.onGround(), player.getY());
                 }
                 if (BackendDetector.get() == null || !"carpet".equals(BackendDetector.get().id())) {
                     if (!player.isRemoved()) {
                         // 写入移动输入（符号同原版客户端 applyInput / getLastClientMoveIntent）：
                         // xxa 左+1/右-1，zza 前+1/后-1；travel 经 moveRelative 消费这两字段
-                        player.xxa = (input.left() ? 1.0F : 0.0F) - (input.right() ? 1.0F : 0.0F);
-                        player.zza = (input.forward() ? 1.0F : 0.0F) - (input.backward() ? 1.0F : 0.0F);
+                        player.xxa = (state.moveLeft() ? 1.0F : 0.0F) - (state.moveRight() ? 1.0F : 0.0F);
+                        player.zza = (state.moveForward() ? 1.0F : 0.0F) - (state.moveBackward() ? 1.0F : 0.0F);
                         // 手部优先拾取：主手 → 副手 → 背包
                         pickupNearbyItems(player);
                         double yBefore = player.getY();
@@ -173,7 +175,7 @@ public final class DummyRegistry {
                             lastTickProbe = nowD;
                             FakePlayerUI.LOG.info(
                                     "[fakeplayerui] manual tick {} y {} -> {}",
-                                    player.getGameProfile().name(), yBefore, player.getY());
+                                    player.getGameProfile().getName(), yBefore, player.getY());
                         }
                     }
                 }

@@ -4,12 +4,11 @@ import com.heishan.fakeplayerui.FakePlayerUI;
 import com.heishan.fakeplayerui.net.Payloads;
 import com.heishan.fakeplayerui.net.Payloads.DummyInvData;
 import com.heishan.fakeplayerui.net.Payloads.SlotEntry;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.equipment.Equippable;
 
 import java.util.Map;
 import java.util.UUID;
@@ -116,7 +115,7 @@ public final class DummyInvOps {
         if (button == 2) {
             // 滚轮：仅假人快捷栏 → 选中为主手
             if (section == 0 && slot >= HOTBAR_START) {
-                dummy.getInventory().setSelectedSlot(slot - HOTBAR_START);
+                dummy.getInventory().selected = (slot - HOTBAR_START);
             }
             return;
         }
@@ -219,16 +218,17 @@ public final class DummyInvOps {
     }
 
     /**
-     * 快速转移时的装备优先路由：按物品自身 EQUIPPABLE 声明的槽位找空槽穿上。
+     * 快速转移时的装备优先路由：按物品类型找空槽穿上。
+     * 1.21.1 没有 EQUIPPABLE 组件（26.3 才引入），按 ArmorItem 类型粗判；
      * 非装备或对应槽已占用时返回 false，走通用容器逻辑。
      */
     private static boolean tryEquipIntoDummy(ServerPlayer dummy, ItemStack stack) {
-        Equippable equippable = stack.get(DataComponents.EQUIPPABLE);
-        if (equippable == null) {
+        EquipmentSlot target = armorSlotOf(stack);
+        if (target == null) {
             return false;
         }
         for (int i = 0; i < EQ_COUNT; i++) {
-            if (EQUIP_SLOTS[i] != equippable.slot()) {
+            if (EQUIP_SLOTS[i] != target) {
                 continue;
             }
             if (!dummy.getItemBySlot(EQUIP_SLOTS[i]).isEmpty()) {
@@ -240,7 +240,7 @@ public final class DummyInvOps {
         return false;
     }
 
-    /** 装备/副手槽的放置校验：物品必须声明可装备到该槽。 */
+    /** 装备/副手槽的放置校验：护甲物品须对应槽位；副手任意物品可放。 */
     private static boolean canPlace(ItemStack stack, ServerPlayer owner,
                                     int section, int slot) {
         if (section != 0 || slot >= EQ_COUNT) {
@@ -250,8 +250,16 @@ public final class DummyInvOps {
         if (eq == EquipmentSlot.OFFHAND) {
             return true; // 副手任意物品可放
         }
-        Equippable equippable = stack.get(DataComponents.EQUIPPABLE);
-        return equippable != null && equippable.slot() == eq;
+        return eq == armorSlotOf(stack);
+    }
+
+    /** 1.21.1 装备槽粗判：仅护甲物品有槽位声明（getEquipmentSlot）。 */
+    private static EquipmentSlot armorSlotOf(ItemStack stack) {
+        if (stack.isEmpty()
+                || !(stack.getItem() instanceof net.minecraft.world.item.ArmorItem armor)) {
+            return null;
+        }
+        return armor.getEquipmentSlot();
     }
 
     // ================= 槽位存取 =================
@@ -326,7 +334,7 @@ public final class DummyInvOps {
             VIEWERS.remove(entityId);
             return;
         }
-        ServerPlayNetworking.send(viewer, buildData(entityId, dummy, viewer));
+        PacketDistributor.sendToPlayer(viewer, buildData(entityId, dummy, viewer));
     }
 
     private static DummyInvData buildData(UUID entityId, ServerPlayer dummy,
@@ -342,6 +350,6 @@ public final class DummyInvOps {
         }
         ItemStack cursor = CURSORS.getOrDefault(entityId, ItemStack.EMPTY).copy();
         return new DummyInvData(entityId, slots,
-                dummy.getInventory().getSelectedSlot(), cursor, true);
+                dummy.getInventory().selected, cursor, true);
     }
 }

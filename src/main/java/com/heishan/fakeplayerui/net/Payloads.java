@@ -3,7 +3,7 @@ package com.heishan.fakeplayerui.net;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
@@ -20,8 +20,8 @@ public final class Payloads {
     private Payloads() {
     }
 
-    private static Identifier payloadId(String path) {
-        return Identifier.fromNamespaceAndPath("fakeplayerui", path);
+    private static ResourceLocation payloadId(String path) {
+        return ResourceLocation.fromNamespaceAndPath("fakeplayerui", path);
     }
 
     // ================= C2S：创建假人 =================

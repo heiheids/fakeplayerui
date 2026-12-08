@@ -1,0 +1,28 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "GPL-3.0-or-later"
+issueTrackerURL = "${mod_github}/issues"
+
+[[mods]]
+modId = "fakeplayerui"
+version = "${version}"
+displayName = "Fake Player UI"
+authors = "${mod_author}"
+description = '''
+假人UI：全图形化控制假人（NeoForge 版，内置复刻后端）——创建、传送移动、朝向、视线俯仰、左右键执行、模式切换、清空背包、护理三开关（补货/防损坏/替换工具）、背包界面、上下线花名册、随游戏登录、耐久消耗。召唤模式跟随召唤者当前模式；旁观模式可正常切换；副手持食物/药水可直接使用；退出存档重进后假人可重新上线。功能与 Fabric 版（main 分支）对齐，仅后端为内置复刻。
+Fake Player UI: fully graphical fake player control (NeoForge, builtin replica backend) - create, teleport move, facing, view pitch, click actions, game modes, clear inventory, care toggles (restock / tool protection / tool replacement), inventory screen, online/offline roster, auto-login on world start, durability consumption. Summoned dummies inherit the summoner's current game mode, spectator mode switches correctly, off-hand food/potions are usable, and dummies can come back online after re-entering a world. Feature-parity with the Fabric build (main branch); builtin replica backend only.
+'''
+
+[[dependencies.fakeplayerui]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.fakeplayerui]]
+modId = "minecraft"
+type = "required"
+versionRange = "[${minecraft_version},1.22)"
+ordering = "NONE"
+side = "BOTH"

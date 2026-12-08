@@ -36,7 +36,7 @@ public final class DummyScanner {
                 if (fakeClass.isInstance(player)) {
                     DummyRegistry.track(player);
                     FakePlayerUI.LOG.info("adopted external carpet fake player: {}",
-                            player.getGameProfile().name());
+                            player.getGameProfile().getName());
                 }
             }
         } catch (Throwable t) {

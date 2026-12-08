@@ -24,7 +24,7 @@ public final class DummyInvWatcher {
     /** 由客户端 tick 事件轮询。 */
     public static void poll() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.gui.screen() != null) {
+        if (mc.player == null || mc.screen != null) {
             useDown = false;
             return;
         }
@@ -36,7 +36,7 @@ public final class DummyInvWatcher {
                 for (DummyInfo dummy : ClientDummyCache.list()) {
                     if (dummy.online() && dummy.entityId() != null
                             && dummy.entityId().equals(hitId)) {
-                        mc.setScreenAndShow(new DummyInventoryScreen(dummy));
+                        mc.setScreen(new DummyInventoryScreen(dummy));
                         DummySend.openDummyInv(dummy.entityId(), true);
                         return;
                     }

@@ -6,12 +6,10 @@ import com.heishan.fakeplayerui.net.DummyInvClientState;
 import com.heishan.fakeplayerui.net.Payloads;
 import com.heishan.fakeplayerui.net.Payloads.DummyInfo;
 import com.heishan.fakeplayerui.net.Payloads.SlotEntry;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
 
@@ -69,7 +67,7 @@ public final class DummyInventoryScreen extends Screen {
      * 装备槽空槽底图精灵（顺序与装备列 0-4 一致：头/胸/腿/脚/副手），
      * 直接复用原版 {@link InventoryMenu} 的公开常量，与原版背包完全一致。
      */
-    private static final Identifier[] GHOST_ICONS = {
+    private static final ResourceLocation[] GHOST_ICONS = {
             InventoryMenu.EMPTY_ARMOR_SLOT_HELMET,
             InventoryMenu.EMPTY_ARMOR_SLOT_CHESTPLATE,
             InventoryMenu.EMPTY_ARMOR_SLOT_LEGGINGS,
@@ -173,12 +171,12 @@ public final class DummyInventoryScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor gfx, int mouseX, int mouseY, float delta) {
+    public void renderBackground(GuiGraphics gfx, int mouseX, int mouseY, float delta) {
         // 不绘制原版遮罩：世界画面透出，面板自绘
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor gfx, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics gfx, int mouseX, int mouseY, float delta) {
         // 悬停命中：哪个自绘按钮正被鼠标指着（渲染时增亮反馈）
         if (overAt(mouseX, mouseY, listX, stopY, NAV_W)) {
             hoverX = listX;
@@ -201,7 +199,7 @@ public final class DummyInventoryScreen extends Screen {
         // 面板底（fill 为对角坐标语义：x1,y1 → x2,y2；留白 3px，仅比格子略大）
         gfx.fill(panelX - 3, panelY - 3, panelX + panelW + 3, panelY + panelH + 3, 0xB0181818);
         // 标题（面板内顶部）
-        gfx.centeredText(this.font,
+        gfx.drawCenteredString(this.font,
                 Component.translatable("key.fakeplayerui.invtitle", dummy.name()),
                 panelX + panelW / 2, panelY + 1, 0xFFFFFFFF);
         // 顶部按钮排：假人列表 / 行为控制 / 停止工作
@@ -211,7 +209,7 @@ public final class DummyInventoryScreen extends Screen {
         // 关闭按钮（副手格右侧）
         drawTopButton(gfx, closeX, closeY, "key.fakeplayerui.closegame", CLOSE_W);
         // 玩家背包分区标签
-        gfx.text(this.font, Component.translatable("key.fakeplayerui.inv.player"),
+        gfx.drawString(this.font, Component.translatable("key.fakeplayerui.inv.player"),
                 panelX + 8, playerLabelY, 0xC0C0C0);
 
         for (Cell cell : cells) {
@@ -227,16 +225,21 @@ public final class DummyInventoryScreen extends Screen {
             ItemStack stack = slotMap.get(
                     cell.section() == 0 ? cell.index() : PLAYER_OFFSET + cell.index());
             if (stack != null && !stack.isEmpty()) {
-                gfx.item(stack, cell.x() + 1, cell.y() + 1);
-                gfx.itemDecorations(this.font, stack, cell.x() + 1, cell.y() + 1);
+                gfx.renderItem(stack, cell.x() + 1, cell.y() + 1);
+                gfx.renderItemDecorations(this.font, stack, cell.x() + 1, cell.y() + 1);
                 if (hovered) {
-                    gfx.setTooltipForNextFrame(stack.getHoverName(), mouseX, mouseY);
+                    gfx.renderTooltip(this.font, stack, mouseX, mouseY);
                 }
             } else if (cell.section() == 0 && cell.index() < GHOST_ICONS.length
                     && GHOST_ICONS[cell.index()] != null) {
-                // 空装备槽：原版类型底图精灵（与原版背包同一资源）
-                gfx.blitSprite(RenderPipelines.GUI_TEXTURED, GHOST_ICONS[cell.index()],
-                        cell.x() + 1, cell.y() + 1, 16, 16);
+                // 空装备槽：原版类型底图（与原版背包同一资源）。
+                // 1.21.1 的 EMPTY_ARMOR_SLOT_* 是方块图集精灵 id（item/empty_armor_slot_*），
+                // 须按原版 AbstractContainerScreen 配方 getTextureAtlas(BLOCK_ATLAS)
+                // .apply(rl) 取 TextureAtlasSprite 再 blit；直接 blitSprite 找不到贴图
+                net.minecraft.client.renderer.texture.TextureAtlasSprite ghost = this.minecraft
+                        .getTextureAtlas(InventoryMenu.BLOCK_ATLAS)
+                        .apply(GHOST_ICONS[cell.index()]);
+                gfx.blit(cell.x() + 1, cell.y() + 1, 0, 16, 16, ghost);
             }
         }
 
@@ -250,25 +253,25 @@ public final class DummyInventoryScreen extends Screen {
                     sel ? 0xFFFFFF55 : (hov ? 0xFFB0B0B0 : 0xFF5A5A5A));
             gfx.fill(bx + 1, buttonY + 1, bx + SLOT - 1, buttonY + BTN_H - 1,
                     sel ? 0xFFFFF0A0 : 0xFF9A9A9A);
-            gfx.centeredText(this.font, Component.literal(String.valueOf(c + 1)),
+            gfx.drawCenteredString(this.font, Component.literal(String.valueOf(c + 1)),
                     bx + SLOT / 2, buttonY + 3, 0xFF202020);
         }
 
         // 光标物品跟随鼠标
         if (cursor != null && !cursor.isEmpty()) {
-            gfx.item(cursor, mouseX - 8, mouseY - 8);
-            gfx.itemDecorations(this.font, cursor, mouseX - 8, mouseY - 8);
+            gfx.renderItem(cursor, mouseX - 8, mouseY - 8);
+            gfx.renderItemDecorations(this.font, cursor, mouseX - 8, mouseY - 8);
         }
 
         // 底部操作提示
-        gfx.centeredText(this.font, Component.translatable("key.fakeplayerui.inv.tip"),
+        gfx.drawCenteredString(this.font, Component.translatable("key.fakeplayerui.inv.tip"),
                 this.width / 2, panelY + panelH + 2, 0x808080);
     }
 
     // ================= 输入 =================
 
     /** 顶部自绘按钮：高对比灰底白字；悬停增亮、点击闪白短反馈。 */
-    private void drawTopButton(GuiGraphicsExtractor gfx, int x2, int y2, String key, int w2) {
+    private void drawTopButton(GuiGraphics gfx, int x2, int y2, String key, int w2) {
         int inner = 0xFF8B8B8B;
         if (flashX == x2 && flashY == y2 && System.currentTimeMillis() < flashUntil) {
             inner = 0xFFE8E8E8; // 点击闪白
@@ -277,7 +280,7 @@ public final class DummyInventoryScreen extends Screen {
         }
         gfx.fill(x2, y2, x2 + w2, y2 + NAV_H, 0xFF5A5A5A);
         gfx.fill(x2 + 1, y2 + 1, x2 + w2 - 1, y2 + NAV_H - 1, inner);
-        gfx.centeredText(this.font, Component.translatable(key),
+        gfx.drawCenteredString(this.font, Component.translatable(key),
                 x2 + w2 / 2, y2 + 4, 0xFFFFFFFF);
     }
 
@@ -294,79 +297,73 @@ public final class DummyInventoryScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
         // 假人列表按钮命中：回模组主界面（列表）
-        if (overAt((int) event.x(), (int) event.y(), listX, stopY, NAV_W)) {
+        if (overAt((int) mouseX, (int) mouseY, listX, stopY, NAV_W)) {
             flashAt(listX, stopY);
             if (this.minecraft != null) {
-                this.minecraft.setScreenAndShow(new MainScreen(this));
+                this.minecraft.setScreen(new MainScreen(this));
             }
             return true;
         }
         // 行为控制按钮命中：打开该假人的控制台
-        if (overAt((int) event.x(), (int) event.y(), ctrlX, stopY, NAV_W)) {
+        if (overAt((int) mouseX, (int) mouseY, ctrlX, stopY, NAV_W)) {
             flashAt(ctrlX, stopY);
             if (this.minecraft != null) {
-                this.minecraft.setScreenAndShow(new ControlScreen(this, dummy));
+                this.minecraft.setScreen(new ControlScreen(this, dummy));
             }
             return true;
         }
         // 停止工作按钮命中：发送与控制台「停止」相同的命令
         // （DummySend.action 第一参是列表 ID dummy.id()，传实体 UUID 会被服务端丢弃）
-        if (overAt((int) event.x(), (int) event.y(), stopX, stopY, STOP_W)) {
+        if (overAt((int) mouseX, (int) mouseY, stopX, stopY, STOP_W)) {
             flashAt(stopX, stopY);
             DummySend.action(dummy.id(),
                     com.heishan.fakeplayerui.net.Net.ACT_CLICK_STOP, 0);
             return true;
         }
         // 关闭按钮命中：关屏（onClose 负责归还光标物品）
-        if (overAt((int) event.x(), (int) event.y(), closeX, closeY, CLOSE_W)) {
+        if (overAt((int) mouseX, (int) mouseY, closeX, closeY, CLOSE_W)) {
             flashAt(closeX, closeY);
             if (this.minecraft != null) {
-                this.minecraft.setScreenAndShow(null);
+                this.minecraft.setScreen(null);
             }
             return true;
         }
         // 主手按钮排命中：发送滚轮选中意图切换主手
-        if (event.y() >= buttonY && event.y() < buttonY + BTN_H
-                && event.x() >= gridX && event.x() < gridX + 9 * SLOT) {
-            int idx = (int) ((event.x() - gridX) / SLOT);
+        if (mouseY >= buttonY && mouseY < buttonY + BTN_H
+                && mouseX >= gridX && mouseX < gridX + 9 * SLOT) {
+            int idx = (int) ((mouseX - gridX) / SLOT);
             if (idx >= 0 && idx < 9) {
                 DummySend.dummyInvClick(entityId, 0,
                         Payloads.DUMMY_HOTBAR_START + idx, 2, false);
                 return true;
             }
         }
-        Cell cell = cellAt(event.x(), event.y());
+        Cell cell = cellAt(mouseX, mouseY);
         if (cell != null) {
-            // SDL 按钮码为 1 基且顺序为 LEFT=1 / MIDDLE=2 / RIGHT=3（构造器不归一化），
-            // 映射到协议值 0=左 / 1=右 / 2=选中（中键按选中处理）
-            int sdlButton = event.button();
-            int button = sdlButton == 1 ? 0 : sdlButton == 3 ? 1 : 2;
-            // modifiers 为 SDL_GetModState() 原始键模位：LSHIFT=0x0001 / RSHIFT=0x0002
-            boolean shift = (event.modifiers() & 0x3) != 0;
+            // GLFW 按钮码 0=左 / 1=右 / 2=中；映射到协议值 0=左 / 1=右 / 2=选中（中键按选中处理）
+            int btn = button == 0 ? 0 : button == 1 ? 1 : 2;
+            // 1.21.1 的 mouseClicked 不带修饰键参数，用 Screen 静态判定
+            boolean shift = hasShiftDown();
             DummySend.dummyInvClick(entityId, cell.section(), cell.index(),
-                    button, shift);
+                    btn, shift);
             return true;
         }
-        return super.mouseClicked(event, doubleClick);
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
-    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         // E（背包快捷键）：关闭本界面，与玩家自己背包界面的开合逻辑同步。
-        // 注意：SDL 输入后端下 keycode 为 SDL_Keycode（ASCII，'e'=101）、
-        // key() 为扫描码，与 GLFW 通道（69/字符）都不同，故多通道匹配
-        int kc = event.keycode();
-        if (kc == com.mojang.blaze3d.platform.InputConstants.KEY_E
-                || kc == 'e' || kc == 'E'
-                || event.key() == 'e' || event.key() == 'E') {
+        // 1.21.1 为 GLFW 输入：KEY_E 即扫描/键值通道，无需 SDL 多通道匹配
+        if (keyCode == com.mojang.blaze3d.platform.InputConstants.KEY_E) {
             if (this.minecraft != null) {
-                this.minecraft.setScreenAndShow(null); // onClose 归还光标物品
+                this.minecraft.setScreen(null); // onClose 归还光标物品
             }
             return true;
         }
-        return super.keyPressed(event);
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
@@ -385,7 +382,7 @@ public final class DummyInventoryScreen extends Screen {
     public void tick() {
         if (pendingClose && this.minecraft != null) {
             pendingClose = false;
-            this.minecraft.setScreenAndShow(null);
+            this.minecraft.setScreen(null);
         }
     }
 
