@@ -7,7 +7,7 @@ version = project.mod_version
 group = project.mod_group
 
 base {
-    archivesName = project.mod_id
+    archivesName = project.mod_id + "-neoforge-" + project.minecraft_version
 }
 
 java {

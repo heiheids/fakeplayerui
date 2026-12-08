@@ -13,20 +13,10 @@ import net.minecraft.network.chat.Component;
  */
 public final class CreateDummyScreen extends Screen {
 
-    /** 游戏模式语言键（序号必须与 GameType.values() 顺序一致：
-     *  生存/创造/冒险/旁观——服务端按 values()[idx] 解读，错位会把「生存」造成创造）。 */
-    private static final String[] GAMEMODE_KEYS = {
-            "key.fakeplayerui.gamemode.survival",
-            "key.fakeplayerui.gamemode.creative",
-            "key.fakeplayerui.gamemode.adventure",
-            "key.fakeplayerui.gamemode.spectator"
-    };
-
     private static final int H = 20;
     private static final int GAP = 4;
 
     private final Screen parent;
-    private int gamemodeIndex = 0; // 默认生存（values() 第 0 位）
     private boolean op;
     private int panelLeft;
     private int panelWidth;
@@ -68,12 +58,6 @@ public final class CreateDummyScreen extends Screen {
         addRenderableWidget(nameField);
         y += H + GAP + 6;
 
-        // 游戏模式（点一下切换）
-        addRenderableWidget(Button.builder(gameModeLabel(), b -> {
-            gamemodeIndex = (gamemodeIndex + 1) % GAMEMODE_KEYS.length;
-            refresh();
-        }).bounds(panelLeft, y, panelWidth, H).build());
-        y += H + GAP;
 
         // OP 开关
         addRenderableWidget(Button.builder(opLabel(), b -> {
@@ -93,12 +77,6 @@ public final class CreateDummyScreen extends Screen {
                 .bounds(panelLeft + w2 + GAP, y, w2, H).build());
     }
 
-    private Component gameModeLabel() {
-        return Component.translatable("key.fakeplayerui.gamemode")
-                .append(Component.literal(": "))
-                .append(Component.translatable(GAMEMODE_KEYS[gamemodeIndex]));
-    }
-
     private Component opLabel() {
         return Component.translatable("key.fakeplayerui.op")
                 .append(Component.literal(op ? " \u25CF" : " \u3000"));
@@ -111,7 +89,7 @@ public final class CreateDummyScreen extends Screen {
         }
         var p = this.minecraft.player;
         DummySend.create(name, p.getX(), p.getY(), p.getZ(),
-                p.getYRot(), p.getXRot(), gamemodeIndex, op);
+                p.getYRot(), p.getXRot(), -1, op); // -1 = 跟随召唤者当前模式（服务端权威）
     }
 
     private void refresh() {

@@ -155,7 +155,15 @@ public final class ClickActions {
         if (hit != null && hit.getType() == HitResult.Type.MISS) {
             hit = null;
         }
-        ItemStack stack = player.getItemInHand(InteractionHand.MAIN_HAND);
+        // 持手选择：主手优先；主手不是食物而副手是食物时改用副手，
+        // 否则副手食物永远没机会被吃（原版玩家右键只走主手，假人要更宽容）
+        ItemStack mainStack = player.getItemInHand(InteractionHand.MAIN_HAND);
+        ItemStack offStack = player.getItemInHand(InteractionHand.OFF_HAND);
+        InteractionHand hand = InteractionHand.MAIN_HAND;
+        if (!isConsumable(mainStack) && isConsumable(offStack)) {
+            hand = InteractionHand.OFF_HAND;
+        }
+ItemStack stack = player.getItemInHand(InteractionHand.MAIN_HAND);
         // 诊断日志（2 秒节流）：右键射线落点与手持物品，便于排查放置/使用问题
         long nowR = System.currentTimeMillis();
         if (nowR - lastUseLog > 2000) {
@@ -167,7 +175,7 @@ public final class ClickActions {
         // 射线命中自身不算实体交互（否则方块分支被跳过，永远无法放置）
         if (hit instanceof EntityHitResult ehr && ehr.getEntity() instanceof Entity entity
                 && ehr.getEntity() != player) {
-            if (entity.interact(player, InteractionHand.MAIN_HAND, ehr.getLocation())
+            if (entity.interact(player, hand, ehr.getLocation())
                     .consumesAction()) {
                 swing(player);
                 return;
@@ -186,7 +194,7 @@ public final class ClickActions {
         }
         if (hit instanceof BlockHitResult bhr
                 && player.gameMode.useItemOn(player, player.level(), stack,
-                        InteractionHand.MAIN_HAND, bhr).consumesAction()) {
+                        hand, bhr).consumesAction()) {
             swing(player);
             return;
         }
@@ -204,18 +212,24 @@ public final class ClickActions {
         // 食物：直接开始使用，绕过 canConsume 的「饱食不满不能吃」门槛
         // （原版链 useItem→startConsuming→canConsume→canEat 在假人满饱食时
         // 永远拒绝；carpet 后端按住食物走的就是 startUsingItem，此处对齐）
-        if (stack.has(net.minecraft.core.component.DataComponents.FOOD)) {
-            player.startUsingItem(InteractionHand.MAIN_HAND);
+        if (isConsumable(stack)) {
+            player.startUsingItem(hand);
             swing(player);
             return;
         }
         if (player.gameMode.useItem(player, player.level(), stack,
-                InteractionHand.MAIN_HAND).consumesAction()) {
+                hand).consumesAction()) {
             swing(player);
         }
     }
 
-    /** 右键诊断日志节流时间戳。 */
+    /** 判定「吃喝」类物品：食物组件或药水/蜂蜜瓶/奶桶（都走 startUsingItem）。 */
+    private static boolean isConsumable(ItemStack stack) {
+        return stack.has(net.minecraft.core.component.DataComponents.FOOD)
+                || stack.getItem() instanceof net.minecraft.world.item.PotionItem;
+    }
+
+
     private static long lastUseLog;
 
     /**

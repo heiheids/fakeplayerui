@@ -142,7 +142,8 @@ public final class ControlScreen extends Screen {
         addRenderableWidget(gmButton("key.fakeplayerui.gm.survival", 0, curGm, lx, y, gw));
         addRenderableWidget(gmButton("key.fakeplayerui.gm.creative", 1, curGm,
                 lx + gw + GAP, y, gw));
-        addRenderableWidget(gmButton("key.fakeplayerui.gm.spectator", 2, curGm,
+        // The numeric id/ordinal of Spectator's GameType is 3 (2 is Adventure), the button index must match this
+        addRenderableWidget(gmButton("key.fakeplayerui.gm.spectator", 3, curGm,
                 lx + 2 * (gw + GAP), y, gw));
         y += H + GAP;
 
