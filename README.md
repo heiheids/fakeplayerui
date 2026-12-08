@@ -2,6 +2,9 @@
 
 Minecraft 26.3 模组：全图形化控制假人，不依赖手敲指令。双加载器版本：Fabric（main 分支）/ NeoForge（neoforge 分支）。
 A Minecraft 26.3 mod: fully graphical fake player control, no typing commands by hand. Two loader versions: Fabric (`main` branch) / NeoForge (`neoforge` branch).
+<img width="1280" height="720" alt="2026-12-08_18 09 17" src="https://github.com/user-attachments/assets/b6c2a07e-650c-4de7-9ab6-c176e49a05af" />
+<img width="1280" height="720" alt="2026-12-08_18 09 22" src="https://github.com/user-attachments/assets/6c6e7b0b-7ca0-4e96-ae6c-e690d94504eb" />
+<img width="1280" height="720" alt="2026-12-08_18 09 31" src="https://github.com/user-attachments/assets/5ba2c605-b26e-4fdd-a962-edd5067eff11" />
 
 ---
 
