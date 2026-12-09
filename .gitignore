@@ -19,3 +19,9 @@ libs/
 .idea/
 *.iml
 *.log
+
+# 独立版本工程树（各自源码独立，不随主线提交）
+地毯模组附属假人UI-NeoForge/
+地毯模组附属假人UI-NeoForge-1.21.1/
+地毯模组附属假人UI-NeoForge-26.4/
+地毯模组附属假人UI-26.4/

@@ -155,25 +155,41 @@ public final class DummyPersistence {
                     DummyRoster.loadFrom(entries);
                 }
             }
+            // 落盘时带着 online=true，但本服务端上没有实体：先记下该上线的名字，
+            // 再复位过期标志，否则过期标志会让「上线」按钮与自动加载全部空转
+            List<String> savedOnline = new ArrayList<>();
+            for (DummyRoster.Entry e : DummyRoster.toList()) {
+            if (e.online) {
+            savedOnline.add(e.name);
+            }
+            }
+            DummyRoster.resetOnlineFlags();
             if (!UiConfig.dummyAutoLogin()) {
                 Net.syncDummyList();
                 return;
             }
-            spawnOnline(server);
+            spawnOnline(server, savedOnline);
         } catch (Throwable t) {
             FakePlayerUI.LOG.warn("[fakeplayerui] load roster failed: {}", t.toString());
         }
     }
 
-    /** 生成花名册中所有上线条目（启动自动加载与「上线」按钮共用）。 */
-    public static void spawnOnline(MinecraftServer server) {
+        /** 生成落盘时在线的条目（启动自动加载用；名单由 load 在复位标志前捕获）。 */
+    public static void spawnOnline(MinecraftServer server, List<String> savedOnline) {
         var backend = BackendDetector.get();
         if (backend == null) {
             return;
         }
         int spawned = 0;
-        for (DummyRoster.Entry e : DummyRoster.toList()) {
-            if (!e.online) {
+        for (String name : savedOnline) {
+            DummyRoster.Entry e = null;
+            for (DummyRoster.Entry c : DummyRoster.toList()) {
+                if (c.name.equals(name)) {
+                    e = c;
+                    break;
+                }
+            }
+            if (e == null) {
                 continue;
             }
             if (server.getPlayerList().getPlayerByName(e.name) != null) {
