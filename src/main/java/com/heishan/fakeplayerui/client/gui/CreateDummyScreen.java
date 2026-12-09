@@ -36,7 +36,7 @@ public final class CreateDummyScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor gfx, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor gfx) {
         // 不绘制背景遮罩/模糊
     }
 
@@ -98,8 +98,11 @@ public final class CreateDummyScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor gfx, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(gfx, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor gfx) {
+        super.extractRenderState(gfx);
+        // 26.4: 渲染状态不再传鼠标参数，从抽取器取
+        int mouseX = gfx.mouseX();
+        int mouseY = gfx.mouseY();
         gfx.centeredText(this.font, this.title, this.width / 2, panelTop - 26, 0xFFFFFFFF);
         gfx.centeredText(this.font, Component.translatable("key.fakeplayerui.createhint"),
                 this.width / 2, panelTop - 14, 0xFFA0A0A0);

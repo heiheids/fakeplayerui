@@ -6,22 +6,9 @@ run/
 # 工程备份与诊断目录（含本机路径，不入库）
 backups/
 _analysis/
-地毯模组附属假人UI工程备份.txt
-
-# NeoForge 版工程（独立 git 树，neoforge 分支，不混入 Fabric 仓库）
-地毯模组附属假人UI-NeoForge/
-地毯模组附属假人UI-NeoForge-1.21.1/
-
-# 编译期第三方 jar（从各自模组作者处获取，不随仓库分发）
-libs/
+crash-reports/
 
 # IDE / 系统杂项
 .idea/
 *.iml
 *.log
-
-# 独立版本工程树（各自源码独立，不随主线提交）
-地毯模组附属假人UI-NeoForge/
-地毯模组附属假人UI-NeoForge-1.21.1/
-地毯模组附属假人UI-NeoForge-26.4/
-地毯模组附属假人UI-26.4/

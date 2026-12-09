@@ -22,10 +22,9 @@ import com.heishan.fakeplayerui.net.Payloads.DummyInvData;
 import com.heishan.fakeplayerui.net.Payloads.DummyList;
 import com.heishan.fakeplayerui.net.Payloads.MoveDummy;
 import com.heishan.fakeplayerui.net.Payloads.OpenDummyInv;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
@@ -78,42 +77,49 @@ public final class Net {
     private Net() {
     }
 
-    /** 在公共入口调用一次；服务端与客户端各自注册自己需要的收发器。 */
-    public static void register() {
-        PayloadTypeRegistry.serverboundPlay().register(CreateDummy.TYPE, CreateDummy.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(DespawnDummy.TYPE, DespawnDummy.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(MoveDummy.TYPE, MoveDummy.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(DoAction.TYPE, DoAction.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(Teleport.TYPE, Teleport.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(ClickSetup.TYPE, ClickSetup.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(OpenDummyInv.TYPE, OpenDummyInv.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(DummyInvClick.TYPE, DummyInvClick.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(CareSetup.TYPE, CareSetup.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(DummyList.TYPE, DummyList.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(DummyInvData.TYPE, DummyInvData.CODEC);
+    /** 由入口在 RegisterPayloadHandlersEvent 调用一次；C2S/S2C 统一经 registrar 注册。 */
+    public static void register(PayloadRegistrar registrar) {
+        registrar.playToServer(CreateDummy.TYPE, CreateDummy.CODEC, Net::onCreate);
+        registrar.playToServer(DespawnDummy.TYPE, DespawnDummy.CODEC, Net::onDespawn);
+        registrar.playToServer(MoveDummy.TYPE, MoveDummy.CODEC, Net::onMove);
+        registrar.playToServer(DoAction.TYPE, DoAction.CODEC, Net::onAction);
+        registrar.playToServer(Teleport.TYPE, Teleport.CODEC, Net::onTeleport);
+        registrar.playToServer(ClickSetup.TYPE, ClickSetup.CODEC, Net::onClickSetup);
+        registrar.playToServer(OpenDummyInv.TYPE, OpenDummyInv.CODEC, Net::onOpenDummyInv);
+        registrar.playToServer(DummyInvClick.TYPE, DummyInvClick.CODEC, Net::onDummyInvClick);
+        registrar.playToServer(CareSetup.TYPE, CareSetup.CODEC, Net::onCareSetup);
+        registrar.playToClient(DummyList.TYPE, DummyList.CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> ClientDummyCache.set(payload)));
+        registrar.playToClient(DummyInvData.TYPE, DummyInvData.CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> DummyInvClientState.set(payload)));
+    }
 
-        ServerPlayNetworking.registerGlobalReceiver(CreateDummy.TYPE, Net::onCreate);
-        ServerPlayNetworking.registerGlobalReceiver(DespawnDummy.TYPE, Net::onDespawn);
-        ServerPlayNetworking.registerGlobalReceiver(MoveDummy.TYPE, Net::onMove);
-        ServerPlayNetworking.registerGlobalReceiver(DoAction.TYPE, Net::onAction);
-        ServerPlayNetworking.registerGlobalReceiver(Teleport.TYPE, Net::onTeleport);
-        ServerPlayNetworking.registerGlobalReceiver(ClickSetup.TYPE, Net::onClickSetup);
-        ServerPlayNetworking.registerGlobalReceiver(OpenDummyInv.TYPE, Net::onOpenDummyInv);
-        ServerPlayNetworking.registerGlobalReceiver(DummyInvClick.TYPE, Net::onDummyInvClick);
-        ServerPlayNetworking.registerGlobalReceiver(CareSetup.TYPE, Net::onCareSetup);
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
-                ServerPlayNetworking.send(handler.getPlayer(), buildList()));
+    /** 玩家登录：推送全量列表（对应 Fabric 版 ServerPlayConnectionEvents.JOIN）。 */
+    public static void onPlayerLoggedIn(ServerPlayer player) {
+        // 假玩家（内置复刻后端）没有真实网络通道：列表对它无意义，
+        // 发送会被 NeoForge checkPacket 拒绝并中断 spawn 流程。
+        // placeNewPlayer 内部就会触发登录事件（早于 track），故按 spawn 守卫判定
+        if (com.heishan.fakeplayerui.core.BuiltinBackend.isSpawning(player.getUUID())
+                || com.heishan.fakeplayerui.core.DummyRegistry.isDummy(player.getUUID())) {
+            return;
+        }
+        PacketDistributor.sendToPlayer(player, buildList());
+    }
 
-        ClientPlayNetworking.registerGlobalReceiver(DummyList.TYPE, (payload, context) ->
-                context.client().execute(() -> ClientDummyCache.set(payload)));
-        ClientPlayNetworking.registerGlobalReceiver(DummyInvData.TYPE, (payload, context) ->
-                context.client().execute(() -> DummyInvClientState.set(payload)));
+    /** C2S 上下文取执行者（服务端玩家）；非玩家连接返回 null。 */
+    private static ServerPlayer executorOf(IPayloadContext ctx) {
+        return ctx.player() instanceof ServerPlayer sp ? sp : null;
+    }
+
+    /** C2S 上下文取服务器实例（执行者所在服务器）。 */
+    private static net.minecraft.server.MinecraftServer serverOf(IPayloadContext ctx) {
+        return ((net.minecraft.server.level.ServerLevel) executorOf(ctx).level()).getServer();
     }
 
     // ================= 服务端：意图处理 =================
 
-    private static void onCreate(CreateDummy payload, ServerPlayNetworking.Context ctx) {
-        ServerPlayer executor = ctx.player();
+    private static void onCreate(CreateDummy payload, IPayloadContext ctx) {
+        ServerPlayer executor = executorOf(ctx);
         if (!(executor.level() instanceof ServerLevel level)) {
             return;
         }
@@ -125,7 +131,7 @@ public final class Net {
         if (backend == null) {
             return;
         }
-        ServerPlayer dummy = backend.spawn(ctx.server(), level, name,
+        ServerPlayer dummy = backend.spawn(serverOf(ctx), level, name,
                 new net.minecraft.world.phys.Vec3(payload.x(), payload.y(), payload.z()),
                 payload.yaw(), payload.pitch(), gamemode, payload.op());
         if (dummy != null) {
@@ -134,19 +140,19 @@ public final class Net {
         syncDummyList();
     }
 
-    private static void onDespawn(DespawnDummy payload, ServerPlayNetworking.Context ctx) {
+    private static void onDespawn(DespawnDummy payload, IPayloadContext ctx) {
         UUID entityId = DummyRoster.entityIdOf(payload.id());
         ServerPlayer player = entityId == null ? null : ServerAccess.player(entityId);
         // 删除 = 花名册条目一并移除；离线残条目（无实体）也要能删
         if (player != null && DummyRegistry.isDummy(player)) {
             var backend = BackendDetector.get();
             if (backend != null) {
-                backend.despawn(ctx.server(), player);
+                backend.despawn(serverOf(ctx), player);
             }
             DummyRegistry.untrack(payload.id());
         }
         DummyRoster.remove(payload.id());
-        DummyPersistence.save(ctx.server());
+        DummyPersistence.save(serverOf(ctx));
         syncDummyList();
     }
 
@@ -235,7 +241,7 @@ public final class Net {
         syncDummyList();
     }
 
-    private static void onMove(MoveDummy payload, ServerPlayNetworking.Context ctx) {
+    private static void onMove(MoveDummy payload, IPayloadContext ctx) {
         UUID entityId = DummyRoster.entityIdOf(payload.id());
         DummyState state = entityId == null ? null : DummyRegistry.get(entityId);
         if (state == null) {
@@ -262,12 +268,12 @@ public final class Net {
     /** onMove 诊断日志节流戳。 */
     private static long lastMoveLog;
 
-    private static void onAction(DoAction payload, ServerPlayNetworking.Context ctx) {
-        ServerPlayer executor = ctx.player();
+    private static void onAction(DoAction payload, IPayloadContext ctx) {
+        ServerPlayer executor = executorOf(ctx);
         // 花名册动作（上线/下线/杀死）对离线条目也要生效，先于在册检查处理
         if (payload.kind() == ACT_ONLINE || payload.kind() == ACT_OFFLINE
                 || payload.kind() == ACT_KILL) {
-            handleRosterAction(ctx.server(), payload.id(), payload.kind());
+            handleRosterAction(serverOf(ctx), payload.id(), payload.kind());
             return;
         }
         // 载荷里的 id 是花名册稳定 ID：映射到当前实体 UUID 再查实体/状态
@@ -350,13 +356,13 @@ public final class Net {
     }
 
     /** 左右键执行配置：勾选 + 方式 + 间隔毫秒。 */
-    private static void onClickSetup(ClickSetup payload, ServerPlayNetworking.Context ctx) {
+    private static void onClickSetup(ClickSetup payload, IPayloadContext ctx) {
         UUID entityId = DummyRoster.entityIdOf(payload.id());
         DummyState state = entityId == null ? null : DummyRegistry.get(entityId);
         if (state == null) {
             return;
         }
-        ServerPlayer executor = ctx.player();
+        ServerPlayer executor = executorOf(ctx);
         if (executor != null) {
             state.setExecutorId(executor.getUUID());
         }
@@ -369,8 +375,8 @@ public final class Net {
     }
 
     /** 打开/关闭假人背包：打开时记录打开者并推送全量内容，关闭时光标物品归还。 */
-    private static void onOpenDummyInv(OpenDummyInv payload, ServerPlayNetworking.Context ctx) {
-        ServerPlayer player = ctx.player();
+    private static void onOpenDummyInv(OpenDummyInv payload, IPayloadContext ctx) {
+        ServerPlayer player = executorOf(ctx);
         ServerPlayer dummy = ServerAccess.player(payload.entityId());
         if (player == null || dummy == null || !DummyRegistry.isDummy(dummy)) {
             return;
@@ -383,8 +389,8 @@ public final class Net {
     }
 
     /** 假人背包槽位点击意图：服务端权威执行后回推全量内容。 */
-    private static void onDummyInvClick(DummyInvClick payload, ServerPlayNetworking.Context ctx) {
-        if (ctx.player() == null) {
+    private static void onDummyInvClick(DummyInvClick payload, IPayloadContext ctx) {
+        if (executorOf(ctx) == null) {
             return;
         }
         DummyInvOps.click(payload.entityId(), payload.section(), payload.slot(),
@@ -392,7 +398,7 @@ public final class Net {
     }
 
     /** 护理开关切换：写入花名册条目、持久化并立即同步客户端显示。 */
-    private static void onCareSetup(CareSetup payload, ServerPlayNetworking.Context ctx) {
+    private static void onCareSetup(CareSetup payload, IPayloadContext ctx) {
         DummyRoster.Entry e = DummyRoster.get(payload.id());
         if (e == null) {
             return;
@@ -400,14 +406,14 @@ public final class Net {
         e.careRestock = payload.restock();
         e.careProtect = payload.protect();
         e.careReplace = payload.replace();
-        if (ctx.server() != null) {
-            DummyPersistence.save(ctx.server());
+        if (serverOf(ctx) != null) {
+            DummyPersistence.save(serverOf(ctx));
         }
         syncDummyList();
     }
 
     /** 传送移动：方向步进 或 维度+坐标。 */
-    private static void onTeleport(Teleport payload, ServerPlayNetworking.Context ctx) {
+    private static void onTeleport(Teleport payload, IPayloadContext ctx) {
         UUID entityId = DummyRoster.entityIdOf(payload.id());
         ServerPlayer dummy = entityId == null ? null : ServerAccess.player(entityId);
         if (dummy == null || !DummyRegistry.isDummy(dummy)) {
@@ -424,9 +430,9 @@ public final class Net {
     }
 
     /** 给执行者发一条系统反馈消息，便于在聊天栏确认操作生效。 */
-    private static void fb(ServerPlayNetworking.Context ctx, String key, Object... args) {
+    private static void fb(IPayloadContext ctx, String key, Object... args) {
         try {
-            ctx.player().sendSystemMessage(
+            executorOf(ctx).sendSystemMessage(
                     net.minecraft.network.chat.Component.translatable(key, args));
         } catch (Throwable ignored) {
         }
@@ -438,7 +444,13 @@ public final class Net {
     public static void syncDummyList() {
         DummyList list = buildList();
         for (ServerPlayer player : ServerAccess.onlinePlayers()) {
-            ServerPlayNetworking.send(player, list);
+            // 假玩家（内置复刻后端，嵌入式通道）没有真实网络握手，
+            // NeoForge checkPacket 按连接校验通道会抛异常；跳过即可
+            try {
+                PacketDistributor.sendToPlayer(player, list);
+            } catch (UnsupportedOperationException ignored) {
+                // 见上：假连接不可发送
+            }
         }
     }
 

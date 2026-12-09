@@ -6,7 +6,7 @@ import com.heishan.fakeplayerui.net.DummyInvClientState;
 import com.heishan.fakeplayerui.net.Payloads;
 import com.heishan.fakeplayerui.net.Payloads.DummyInfo;
 import com.heishan.fakeplayerui.net.Payloads.SlotEntry;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -173,12 +173,15 @@ public final class DummyInventoryScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor gfx, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor gfx) {
         // 不绘制原版遮罩：世界画面透出，面板自绘
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor gfx, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor gfx) {
+        // 26.4: 渲染状态不再传鼠标参数，从抽取器取
+        int mouseX = gfx.mouseX();
+        int mouseY = gfx.mouseY();
         // 悬停命中：哪个自绘按钮正被鼠标指着（渲染时增亮反馈）
         if (overAt(mouseX, mouseY, listX, stopY, NAV_W)) {
             hoverX = listX;
@@ -235,7 +238,7 @@ public final class DummyInventoryScreen extends Screen {
             } else if (cell.section() == 0 && cell.index() < GHOST_ICONS.length
                     && GHOST_ICONS[cell.index()] != null) {
                 // 空装备槽：原版类型底图精灵（与原版背包同一资源）
-                gfx.blitSprite(RenderPipelines.GUI_TEXTURED, GHOST_ICONS[cell.index()],
+                gfx.blitSprite(GuiPipeline.TEXTURED, GHOST_ICONS[cell.index()],
                         cell.x() + 1, cell.y() + 1, 16, 16);
             }
         }

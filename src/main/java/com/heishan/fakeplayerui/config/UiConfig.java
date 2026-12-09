@@ -3,7 +3,7 @@ package com.heishan.fakeplayerui.config;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.heishan.fakeplayerui.FakePlayerUI;
-import net.fabricmc.loader.api.FabricLoader;
+import net.neoforged.fml.loading.FMLPaths;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -26,7 +26,7 @@ public final class UiConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private static Path configFile() {
-        return FabricLoader.getInstance().getConfigDir().resolve(FakePlayerUI.MOD_ID + ".json");
+        return FMLPaths.CONFIGDIR.get().resolve(FakePlayerUI.MOD_ID + ".json");
     }
 
     /** 内存中的当前设置（加载失败时保持默认，不影响游戏）。 */

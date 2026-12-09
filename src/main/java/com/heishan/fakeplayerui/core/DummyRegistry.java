@@ -2,7 +2,6 @@ package com.heishan.fakeplayerui.core;
 
 import com.heishan.fakeplayerui.FakePlayerUI;
 import com.heishan.fakeplayerui.net.Net;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -33,6 +32,11 @@ public final class DummyRegistry {
     /** 用户是否主动删空过（只有主动删空才允许写空文件）。 */
     private static boolean clearedEmpty;
 
+    /** 是否本模组登记的假人（注册表键即假人 UUID）。 */
+    public static boolean isDummy(UUID id) {
+        return STATES.containsKey(id);
+    }
+
     public static boolean everTracked() {
         return everTracked;
     }
@@ -49,9 +53,9 @@ public final class DummyRegistry {
     private DummyRegistry() {
     }
 
-    /** 在服务端初始化阶段调用一次，挂接 tick。 */
-    public static void init() {
-        ServerTickEvents.END_SERVER_TICK.register(DummyRegistry::tick);
+    /** 游戏总线入口（ServerTickEvent.Post）：驱动注册表循环。 */
+    public static void serverTick(net.minecraft.server.MinecraftServer server) {
+        tick(server);
     }
 
     /** 登记一个新假人。 */

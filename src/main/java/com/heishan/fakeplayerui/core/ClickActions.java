@@ -33,114 +33,23 @@ public final class ClickActions {
     private static long lastDispatchLog;
     /** 实体交互未消费落穿日志节流戳。 */
     private static long lastUseFallLog;
-    /** carpet ActionPack 是否可用（缓存探测结果；null=未探测）。 */
-    private static Boolean packAvailable;
-
     private ClickActions() {
     }
 
-    /** 探测目标玩家是否带 carpet ActionPack（结果缓存）。 */
-    public static boolean hasPack(ServerPlayer player) {
-        if (packAvailable == null) {
-            try {
-                Object packObj = player.getClass().getMethod("getActionPack").invoke(player);
-                packAvailable = packObj instanceof carpet.helpers.EntityPlayerActionPack;
-            } catch (Throwable t) {
-                packAvailable = false;
-            }
-            if (!packAvailable) {
-                FakePlayerUI.LOG.info("[fakeplayerui] no carpet ActionPack, using vanilla fallback");
-            }
-        }
-        return packAvailable;
-    }
-
-    /** 每 tick 由注册表调用：两侧按各自的方式独立执行。 */
+    /** 每 tick 由注册表调用：两侧按各自的方式独立执行（NeoForge 版仅原版路径）。 */
     public static void tick(ServerPlayer player, DummyState state) {
         if (!state.clickRunning()) {
-            if (state.leftHolding() || state.rightHolding()) {
-                releaseHolds(player, state);
-            }
             return;
         }
         long now = System.currentTimeMillis();
         if (now - lastRunLog > 1000) {
             lastRunLog = now;
             FakePlayerUI.LOG.info(
-                    "[fakeplayerui] click run {} leftOn={} lMode={} rightOn={} rMode={} pack={}",
+                    "[fakeplayerui] click run {} leftOn={} lMode={} rightOn={} rMode={}",
                     player.getGameProfile().name(), state.leftOn(), state.leftMode(),
-                    state.rightOn(), state.rightMode(), hasPack(player));
+                    state.rightOn(), state.rightMode());
         }
-        if (hasPack(player)) {
-            carpetTick(player, state);
-        } else {
-            vanillaTick(player, state);
-        }
-    }
-
-    // ================= carpet 路径 =================
-
-    private static void carpetTick(ServerPlayer player, DummyState state) {
-        if (state.leftOn()) {
-            switch (state.leftMode()) {
-                case 0 -> {
-                    if (!state.leftHolding()) {
-                        startHold(player,
-                                carpet.helpers.EntityPlayerActionPack.ActionType.ATTACK);
-                        state.setLeftHolding(true);
-                    }
-                }
-                case 2 -> {
-                    if (state.leftHolding()) {
-                        releaseHolds(player, state);
-                    }
-                    state.bumpLeftCounter();
-                    int threshold = state.leftTicks();
-                    if (state.leftCounter() >= threshold) {
-                        state.resetLeftCounter();
-                        dispatchOnce(player,
-                                carpet.helpers.EntityPlayerActionPack.ActionType.ATTACK);
-                    }
-                }
-                default -> {
-                    if (state.leftHolding()) {
-                        releaseHolds(player, state);
-                    }
-                }
-            }
-        }
-        if (state.rightOn()) {
-            switch (state.rightMode()) {
-                case 0 -> {
-                    if (!state.rightHolding()) {
-                        ItemStack held = player.getItemInHand(InteractionHand.MAIN_HAND);
-                        if (held.get(net.minecraft.core.component.DataComponents.FOOD) != null) {
-                            player.startUsingItem(InteractionHand.MAIN_HAND);
-                        } else {
-                            startHold(player,
-                                    carpet.helpers.EntityPlayerActionPack.ActionType.USE);
-                        }
-                        state.setRightHolding(true);
-                    }
-                }
-                case 2 -> {
-                    if (state.rightHolding()) {
-                        releaseHolds(player, state);
-                    }
-                    state.bumpRightCounter();
-                    if (state.rightCounter() >= state.rightTicks()) {
-                        state.resetRightCounter();
-                        dispatchOnce(player,
-                                carpet.helpers.EntityPlayerActionPack.ActionType.USE);
-                    }
-                }
-                default -> {
-                    if (state.rightHolding()) {
-                        releaseHolds(player, state);
-                    }
-                }
-            }
-        }
+        vanillaTick(player, state);
     }
 
     // ================= 原版回退路径 =================
@@ -385,68 +294,26 @@ ItemStack stack = player.getItemInHand(InteractionHand.MAIN_HAND);
 
     // ================= carpet 调用 =================
 
-    private static void dispatchOnce(ServerPlayer player,
-                                     carpet.helpers.EntityPlayerActionPack.ActionType type) {
-        try {
-            Object packObj = player.getClass().getMethod("getActionPack").invoke(player);
-            if (packObj instanceof carpet.helpers.EntityPlayerActionPack pack) {
-                pack.start(type, carpet.helpers.EntityPlayerActionPack.Action.once());
-            }
-        } catch (Throwable t) {
-            FakePlayerUI.LOG.warn("action dispatch failed: {}", t.toString());
-        }
-    }
-
-    private static void startHold(ServerPlayer player,
-                                  carpet.helpers.EntityPlayerActionPack.ActionType type) {
-        try {
-            Object packObj = player.getClass().getMethod("getActionPack").invoke(player);
-            if (packObj instanceof carpet.helpers.EntityPlayerActionPack pack) {
-                pack.start(type, carpet.helpers.EntityPlayerActionPack.Action.continuous());
-            }
-        } catch (Throwable t) {
-            FakePlayerUI.LOG.warn("hold start failed ({}): {}", type, t.toString());
-        }
-    }
-
+    /** 释放持续使用态：holding 标志 + 正在使用的物品。 */
     private static void releaseHolds(ServerPlayer player, DummyState state) {
         state.setLeftHolding(false);
         state.setRightHolding(false);
         if (player.isUsingItem()) {
             player.releaseUsingItem();
         }
-        if (packAvailable == null || !packAvailable) {
-            return;
-        }
-        try {
-            Object packObj = player.getClass().getMethod("getActionPack").invoke(player);
-            if (packObj instanceof carpet.helpers.EntityPlayerActionPack pack) {
-                pack.stopAll();
-            }
-        } catch (Throwable t) {
-            FakePlayerUI.LOG.warn("hold release failed: {}", t.toString());
-        }
     }
 
     /** 「开始」时单次方式立即执行一次（仅勾选且方式为单次的侧）。 */
     public static void fireOnceSides(ServerPlayer player, DummyState state) {
         if (state.leftOn() && state.leftMode() == 1) {
-            if (hasPack(player)) {
-                dispatchOnce(player, carpet.helpers.EntityPlayerActionPack.ActionType.ATTACK);
-            } else {
-                vanillaAttack(player, state, 1);
-            }
+            vanillaAttack(player, state, 1);
         }
         if (state.rightOn() && state.rightMode() == 1) {
-            if (hasPack(player)) {
-                dispatchOnce(player, carpet.helpers.EntityPlayerActionPack.ActionType.USE);
-            } else {
-                vanillaUse(player);
-            }
+            vanillaUse(player);
         }
     }
 
-    /** 「停止」：释放按住动作与任何持续使用。 */
+    /** 「停止」：释放任何持续使用。 */
     public static void stopAll(ServerPlayer player, DummyState state) {
         releaseHolds(player, state);
     }
@@ -461,14 +328,8 @@ ItemStack stack = player.getItemInHand(InteractionHand.MAIN_HAND);
         vanillaUse(player);
     }
 
-    /**
-     * 丢弃手持物品：有 carpet 走其动作，无 carpet 原版生成掉落物。
-     */
+    /** 丢弃手持物品：原版生成掉落物。 */
     public static void dropHeld(ServerPlayer player, boolean entireStack) {
-        if (hasPack(player)) {
-            dispatch(player, entireStack ? "dropStack mainhand" : "drop mainhand");
-            return;
-        }
         ItemStack held = player.getItemInHand(InteractionHand.MAIN_HAND);
         ItemStack spawned;
         if (entireStack) {
@@ -497,23 +358,11 @@ ItemStack stack = player.getItemInHand(InteractionHand.MAIN_HAND);
         player.level().addFreshEntity(entity);
     }
 
-    /** 旧 carpet 指令分发入口（保留给花名册动作等外部调用）。 */
+    /** 花名册动作指令入口（原版实现）。 */
     public static void dispatch(ServerPlayer dummy, String args) {
         switch (args) {
-            case "attack" -> {
-                if (hasPack(dummy)) {
-                    dispatchOnce(dummy, carpet.helpers.EntityPlayerActionPack.ActionType.ATTACK);
-                } else {
-                    vanillaAttack(dummy, new DummyState(dummy.getUUID()), 1);
-                }
-            }
-            case "use" -> {
-                if (hasPack(dummy)) {
-                    dispatchOnce(dummy, carpet.helpers.EntityPlayerActionPack.ActionType.USE);
-                } else {
-                    vanillaUse(dummy);
-                }
-            }
+            case "attack" -> vanillaAttack(dummy, new DummyState(dummy.getUUID()), 1);
+            case "use" -> vanillaUse(dummy);
             case "drop mainhand" -> dropHeld(dummy, false);
             case "dropStack mainhand" -> dropHeld(dummy, true);
             default -> FakePlayerUI.LOG.warn("unknown action args {}", args);

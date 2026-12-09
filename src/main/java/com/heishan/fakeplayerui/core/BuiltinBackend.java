@@ -25,6 +25,16 @@ import java.util.UUID;
  */
 public final class BuiltinBackend implements FakePlayerBackend {
 
+    /** spawn 进行中的假人 UUID：placeNewPlayer 内部会触发登录事件，
+     *  此时 track 还没执行，下游需据此跳过假玩家（无真实网络通道）。 */
+    private static final java.util.Set<java.util.UUID> SPAWNING =
+            java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** 该 UUID 是否正在 spawn 中。 */
+    public static boolean isSpawning(java.util.UUID id) {
+        return SPAWNING.contains(id);
+    }
+
     @Override
     public String id() {
         return "builtin";
@@ -33,6 +43,7 @@ public final class BuiltinBackend implements FakePlayerBackend {
     @Override
     public ServerPlayer spawn(MinecraftServer server, ServerLevel level, String name,
                               Vec3 pos, float yaw, float pitch, GameType gamemode, boolean op) {
+        UUID spawnId = null;
         try {
             GameProfile profile = new GameProfile(UUID.randomUUID(), name);
             // 复刻 carpet EntityPlayerMPFake.createFake 的入列顺序：
@@ -40,9 +51,17 @@ public final class BuiltinBackend implements FakePlayerBackend {
             // 入列之后才能 teleport / 改游戏模式（入列前 connection 为 null 会 NPE）。
             ServerPlayer player = new ServerPlayer(server, level, profile,
                     ClientInformation.createDefault());
+            spawnId = player.getUUID();
+            SPAWNING.add(spawnId);
             BuiltinConnection conn = new BuiltinConnection();
-            CommonListenerCookie cookie = new CommonListenerCookie(profile, 0,
-                    player.clientInformation(), false);
+            // NeoForge checkPacket 按连接校验载荷通道：假连接没有真实握手/协商，
+            // 不挂通道注册表的话任何模组向假人 sendToPlayer 都会抛 UnsupportedOperationException
+            // （中断 spawn、崩 tick 循环）。configureMockConnection 正是 NeoForge 给
+            // 模拟连接挂全量 PAYLOAD_REGISTRATIONS 的入口，必须在 placeNewPlayer 前调用
+            // （登录事件在其内部触发，其他模组会在那一刻向新玩家发包）
+            net.neoforged.neoforge.network.registration.NetworkRegistry.configureMockConnection(conn);
+            // 26.4: 记录构造器扩到 5 参（含 ClientDebugInfo），改用原版工厂方法
+            CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
             server.getPlayerList().placeNewPlayer(conn, player, cookie);
             player.teleportTo(level, pos.x, pos.y, pos.z, java.util.Set.of(), yaw, pitch, true);
             // 同维度传送不会走跨维度添加流程：显式 addDuringTeleport
@@ -66,6 +85,11 @@ public final class BuiltinBackend implements FakePlayerBackend {
             FakePlayerUI.LOG.error("builtin fake player spawn failed for '{}': {}",
                     name, t.toString(), t);
             return null;
+        } finally {
+            // 登录事件在 placeNewPlayer 内同步触发，此处清理保证守卫不残留
+            if (spawnId != null) {
+                SPAWNING.remove(spawnId);
+            }
         }
     }
 

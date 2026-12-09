@@ -45,7 +45,7 @@ public final class MainScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor gfx, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor gfx) {
         // 不绘制背景遮罩/模糊
     }
 
@@ -179,8 +179,11 @@ public final class MainScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor gfx, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(gfx, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor gfx) {
+        super.extractRenderState(gfx);
+        // 26.4: 渲染状态不再传鼠标参数，从抽取器取
+        int mouseX = gfx.mouseX();
+        int mouseY = gfx.mouseY();
         // 列表版本变化（创建/删除/自动登录推送）时即时重建控件
         long rev = ClientDummyCache.revision();
         if (rev != lastRevision && !refreshPending) {

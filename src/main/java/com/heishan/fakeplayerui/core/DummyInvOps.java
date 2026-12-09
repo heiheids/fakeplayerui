@@ -4,7 +4,7 @@ import com.heishan.fakeplayerui.FakePlayerUI;
 import com.heishan.fakeplayerui.net.Payloads;
 import com.heishan.fakeplayerui.net.Payloads.DummyInvData;
 import com.heishan.fakeplayerui.net.Payloads.SlotEntry;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -326,7 +326,7 @@ public final class DummyInvOps {
             VIEWERS.remove(entityId);
             return;
         }
-        ServerPlayNetworking.send(viewer, buildData(entityId, dummy, viewer));
+        PacketDistributor.sendToPlayer(viewer, buildData(entityId, dummy, viewer));
     }
 
     private static DummyInvData buildData(UUID entityId, ServerPlayer dummy,

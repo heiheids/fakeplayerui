@@ -3,7 +3,7 @@ package com.heishan.fakeplayerui.commands;
 import com.heishan.fakeplayerui.core.BuiltinBackend;
 import com.heishan.fakeplayerui.core.DummyRegistry;
 import com.heishan.fakeplayerui.core.DummyState;
-import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -31,15 +31,14 @@ public final class SelfTestCommand {
     private SelfTestCommand() {
     }
 
-    /** 在服务端初始化阶段调用一次。 */
-    public static void register() {
-        CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) ->
-                dispatcher.register(
-                        Commands.literal("dummyui")
-                                .then(Commands.literal("selftest")
-                                        .executes(ctx -> selftest(ctx.getSource())))
-                                .then(Commands.literal("list")
-                                        .executes(ctx -> list(ctx.getSource())))));
+    /** 在 RegisterCommandsEvent 调用一次。 */
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(
+                Commands.literal("dummyui")
+                        .then(Commands.literal("selftest")
+                                .executes(ctx -> selftest(ctx.getSource())))
+                        .then(Commands.literal("list")
+                                .executes(ctx -> list(ctx.getSource()))));
     }
 
     private static int selftest(CommandSourceStack source) {

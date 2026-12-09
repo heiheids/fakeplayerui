@@ -3,7 +3,7 @@ package com.heishan.fakeplayerui.client;
 import com.heishan.fakeplayerui.FakePlayerUI;
 import com.heishan.fakeplayerui.client.gui.MainScreen;
 import com.mojang.blaze3d.platform.InputConstants;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
@@ -38,15 +38,16 @@ public final class DummyKeys {
         }
     }
 
-    /** 在客户端初始化阶段调用一次。 */
-    public static void register() {
+    /** 在 RegisterKeyMappingsEvent（mod 总线）调用一次。 */
+    public static void register(RegisterKeyMappingsEvent event) {
         if (registered) {
             return;
         }
         registered = true;
         category = safeCategory();
-        openScreen = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.fakeplayerui.open", InputConstants.Type.KEYBOARD, DEFAULT_KEY, category));
+        openScreen = new KeyMapping(
+                "key.fakeplayerui.open", InputConstants.Type.KEYBOARD, DEFAULT_KEY, category);
+        event.register(openScreen);
         FakePlayerUI.LOG.info("keybind registered (default J)");
     }
 
