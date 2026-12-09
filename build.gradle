@@ -29,11 +29,11 @@ dependencies {
     // 按模块引入 fabric-api（不整包引入）：整包里的 fabric-debug-api-v1 自带
     // classTweaker 文件标注 named 命名空间，与 loom 开发运行时的 official 命名空间
     // 冲突导致 runServer/runClient 起不来；玩家环境装完整 fabric-api 不受影响。
-    // 版本与实例内 fabric-api 0.166.2+26.3 所含模块一致。
-    modImplementation "net.fabricmc.fabric-api:fabric-key-mapping-api-v1:2.0.8+3434d6d95d"
-    modImplementation "net.fabricmc.fabric-api:fabric-lifecycle-events-v1:4.1.9+ffef5f675d"
-    modImplementation "net.fabricmc.fabric-api:fabric-networking-api-v1:6.4.1+c58129785d"
-    modImplementation "net.fabricmc.fabric-api:fabric-command-api-v2:3.1.2+fcdff87f5d"
+    // 模块版本取自实例内 fabric-api 0.169.2+26.4。
+    modImplementation "net.fabricmc.fabric-api:fabric-key-mapping-api-v1:2.1.4+43822102a2"
+    modImplementation "net.fabricmc.fabric-api:fabric-lifecycle-events-v1:4.1.15+766e951ba2"
+    modImplementation "net.fabricmc.fabric-api:fabric-networking-api-v1:6.4.8+766e951ba2"
+    modImplementation "net.fabricmc.fabric-api:fabric-command-api-v2:4.0.4+0d7d78eda2"
     // carpet 仅编译期引用：代码里只有 CarpetBackend 一处触碰 carpet 类型，
     // 该类只在检测到 carpet 后才被加载，没装 carpet 也能正常游玩。
     // jar 从实例 mods/ 复制到工程 libs/，不引入外部下载依赖。

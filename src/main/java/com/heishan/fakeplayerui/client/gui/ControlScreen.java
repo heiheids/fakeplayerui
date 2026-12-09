@@ -102,7 +102,7 @@ public final class ControlScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor gfx, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor gfx) {
         // 不绘制任何背景遮罩/模糊：世界画面原样透出，中央可见假人
     }
 
@@ -546,8 +546,11 @@ public final class ControlScreen extends Screen {
     // ================= 渲染 =================
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor gfx, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(gfx, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor gfx) {
+        super.extractRenderState(gfx);
+        // 26.4: 渲染状态不再传鼠标参数，从抽取器取
+        int mouseX = gfx.mouseX();
+        int mouseY = gfx.mouseY();
         // 渲染心跳日志（每秒一条）：证明界面确实在被绘制
         long now = System.currentTimeMillis();
         if (now - lastRenderLog > 1000) {

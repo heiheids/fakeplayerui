@@ -152,18 +152,18 @@ public final class DummyPersistence {
                             // 单条坏记录跳过
                         }
                     }
-                    DummyRoster.loadFrom(entries);
+DummyRoster.loadFrom(entries);
                 }
             }
-            // 落盘时带着 online=true，但本服务端上没有实体：先记下该上线的名字，
-            // 再复位过期标志，否则过期标志会让「上线」按钮与自动加载全部空转
-            List<String> savedOnline = new ArrayList<>();
-            for (DummyRoster.Entry e : DummyRoster.toList()) {
+// 落盘时带着 online=true，但本服务端上没有实体：先记下该上线的名字，
+// 再复位过期标志，否则过期标志会让「上线」按钮与自动加载全部空转
+List<String> savedOnline = new ArrayList<>();
+for (DummyRoster.Entry e : DummyRoster.toList()) {
             if (e.online) {
             savedOnline.add(e.name);
             }
-            }
-            DummyRoster.resetOnlineFlags();
+}
+DummyRoster.resetOnlineFlags();
             if (!UiConfig.dummyAutoLogin()) {
                 Net.syncDummyList();
                 return;
@@ -174,7 +174,8 @@ public final class DummyPersistence {
         }
     }
 
-        /** 生成落盘时在线的条目（启动自动加载用；名单由 load 在复位标志前捕获）。 */
+    /** 生成花名册中所有上线条目（启动自动加载与「上线」按钮共用）。 */
+    /** 生成落盘时在线的条目（启动自动加载用；名单由 load 在复位标志前捕获）。 */
     public static void spawnOnline(MinecraftServer server, List<String> savedOnline) {
         var backend = BackendDetector.get();
         if (backend == null) {

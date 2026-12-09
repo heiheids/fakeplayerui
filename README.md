@@ -1,7 +1,7 @@
 # 假人UI / Fake Player UI
 
-Minecraft 26.3 模组：全图形化控制假人，不依赖手敲指令。版本分支：Fabric 26.3（main）/ NeoForge 26.3（neoforge）/ NeoForge 1.21.1（neoforge-1.21.1）/ Fabric 26.4（fabric-26.4）/ NeoForge 26.4（neoforge-26.4）。
-A Minecraft 26.3 mod: fully graphical fake player control, no typing commands by hand. Version branches: Fabric 26.3 (`main`) / NeoForge 26.3 (`neoforge`) / NeoForge 1.21.1 (`neoforge-1.21.1`) / Fabric 26.4 (`fabric-26.4`) / NeoForge 26.4 (`neoforge-26.4`).
+Minecraft 26.3 模组：全图形化控制假人，不依赖手敲指令。三加载器版本分支：Fabric（main 分支）/ NeoForge 26.3（neoforge 分支）/ NeoForge 1.21.1（neoforge-1.21.1 分支）。
+A Minecraft 26.3 mod: fully graphical fake player control, no typing commands by hand. Three loader/version branches: Fabric (`main`) / NeoForge 26.3 (`neoforge`) / NeoForge 1.21.1 (`neoforge-1.21.1`).
 <img width="1280" height="720" alt="2026-12-08_18 09 17" src="https://github.com/user-attachments/assets/b6c2a07e-650c-4de7-9ab6-c176e49a05af" />
 <img width="1280" height="720" alt="2026-12-08_18 09 22" src="https://github.com/user-attachments/assets/6c6e7b0b-7ca0-4e96-ae6c-e690d94504eb" />
 <img width="1280" height="720" alt="2026-12-08_18 09 31" src="https://github.com/user-attachments/assets/5ba2c605-b26e-4fdd-a962-edd5067eff11" />
@@ -32,12 +32,12 @@ A Minecraft 26.3 mod: fully graphical fake player control, no typing commands by
 - **Fabric 版**：本仓库 `main` 分支（Fabric Loader + Fabric API；Carpet 可选）。
 - **NeoForge 版**：本仓库 `neoforge` 分支（NeoForge 26.3；仅内置复刻后端，无 Carpet 路径）。- **NeoForge 1.21.1 版**：本仓库 `neoforge-1.21.1` 分支（NeoForge 21.1 / MC 1.21.1；仅内置复刻后端）。三分支源码独立、互不混合。
 
-### 构建产物（v0.2.1，5 个）\n\n`fakeplayerui-fabric-26.3-0.2.1.jar`、`fakeplayerui-neoforge-26.3-0.2.1.jar`、`fakeplayerui-neoforge-1.21.1-0.2.1.jar`、`fakeplayerui-fabric-26.4-0.2.1.jar`、`fakeplayerui-neoforge-26.4-0.2.1.jar`\n\n### v0.2.1 变更
+### v0.2.1 变更
 
 - 召唤模式跟随召唤者当前游戏模式（创建界面不再选模式）。
 - 修复旁观模式切换落到冒险（按钮索引错位）。
 - 副手食物/药水可直接右键使用。
-- 修复关闭存档时假人在线、重进后无法点上线（花名册过期在线标志复位，五版本同步）。
+- 修复退出存档重进后假人无法再上线（花名册过期在线标志复位）。
 - 修复 1.21.1 版装备栏空槽底图缺材质棋盘格（改方块图集配方）。
 
 
@@ -96,12 +96,12 @@ GPL-3.0，见 [LICENSE](LICENSE)。
 - **Fabric build**: `main` branch of this repo (Fabric Loader + Fabric API; Carpet optional).
 - **NeoForge build**: `neoforge` branch of this repo (NeoForge 26.3; builtin replica backend only, no Carpet path). - **NeoForge 1.21.1 build**: `neoforge-1.21.1` branch (NeoForge 21.1 / MC 1.21.1; builtin replica backend only). The three branches are independent sources, never mixed.
 
-### Builds (v0.2.1, five)\n\n`fakeplayerui-fabric-26.3-0.2.1.jar`, `fakeplayerui-neoforge-26.3-0.2.1.jar`, `fakeplayerui-neoforge-1.21.1-0.2.1.jar`, `fakeplayerui-fabric-26.4-0.2.1.jar`, `fakeplayerui-neoforge-26.4-0.2.1.jar`\n\n### v0.2.1 changelog
+### v0.2.1 changelog
 
 - Summon mode follows the summoner's current game mode (the create screen no longer picks a mode).
 - Fixed spectator mode switching falling to adventure (button index mismatch).
 - Off-hand food/potions are usable with a right click.
-- Fixed dummies being unspawnable after closing a world while they were online (stale roster online flags are now reset; applied to all five builds).
+- Fixed dummies not coming back online after re-entering a world (stale roster online flags reset).
 - Fixed missing-texture checkerboard on empty equipment slots in the 1.21.1 build (block-atlas recipe).
 
 

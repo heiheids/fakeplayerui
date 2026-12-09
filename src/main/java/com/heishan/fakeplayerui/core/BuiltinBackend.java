@@ -41,8 +41,8 @@ public final class BuiltinBackend implements FakePlayerBackend {
             ServerPlayer player = new ServerPlayer(server, level, profile,
                     ClientInformation.createDefault());
             BuiltinConnection conn = new BuiltinConnection();
-            CommonListenerCookie cookie = new CommonListenerCookie(profile, 0,
-                    player.clientInformation(), false);
+            // 26.4: 记录构造器扩到 5 参，改用原版工厂方法（等价于初始连接）
+            CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
             server.getPlayerList().placeNewPlayer(conn, player, cookie);
             player.teleportTo(level, pos.x, pos.y, pos.z, java.util.Set.of(), yaw, pitch, true);
             // 同维度传送不会走跨维度添加流程：显式 addDuringTeleport
