@@ -156,7 +156,18 @@ public final class DummyRoster {
         FakePlayerUI.LOG.info("[fakeplayerui] roster loaded {} entries", ENTRIES.size());
     }
 
-    /** 重建条目列表用于持久化。 */
+    /**
+     * 复位所有在线标志。
+     * 花名册落盘时会带着 online=true，但新服务端上并没有对应实体；
+     * 不复位的话过期标志会让「上线」按钮与自动加载全部空转
+     * （关闭存档后重进，假人无法再上线的根因）。
+     */
+    public static void resetOnlineFlags() {
+        for (Entry e : ENTRIES.values()) {
+            e.online = false;
+        }
+    }
+
     public static List<Entry> toList() {
         return new ArrayList<>(ENTRIES.values());
     }
