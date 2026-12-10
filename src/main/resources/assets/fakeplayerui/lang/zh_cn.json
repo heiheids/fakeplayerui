@@ -1,6 +1,7 @@
 {
   "key.fakeplayerui.open": "打开假人界面",
   "key.categories.fakeplayerui.main": "假人 UI",
+  "key.category.fakeplayerui.main": "假人 UI",
   "key.fakeplayerui.title": "假人图形控制",
   "key.fakeplayerui.backend": "假人后端：",
   "key.fakeplayerui.backend.carpet": "Carpet 模组",
