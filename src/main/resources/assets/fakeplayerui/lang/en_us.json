@@ -1,6 +1,7 @@
 {
   "key.fakeplayerui.open": "Open Fake Player UI",
   "key.categories.fakeplayerui.main": "Fake Player UI",
+  "key.category.fakeplayerui.main": "Fake Player UI",
   "key.fakeplayerui.title": "Fake Player Control",
   "key.fakeplayerui.backend": "Fake player backend: ",
   "key.fakeplayerui.backend.carpet": "Carpet Mod",
