@@ -235,7 +235,11 @@ DummyRoster.resetOnlineFlags();
             player.getInventory().save(out.list("Inventory", ItemStackWithSlot.CODEC));
             out.putInt("SelectedItemSlot", player.getInventory().getSelectedSlot());
             // 装备栏（头/胸/腿/脚/身体）+ 副手：EntityEquipment 不在 Inventory.save 覆盖范围，
-            // 单独快照；用 ItemStackWithSlot（槽位索引 + 物品）只存非空槽，恢复时按索引归位。
+            // 单独快照；用 ItemStackWithSlot（槽位序号 + 物品）只存非空槽，恢复时按序号归位。
+            // 序号用 EquipmentSlot.ordinal()：枚举内唯一且稳定。不能用 getIndex()——它与
+            // 主/副手槽的索引存在重叠，会把护甲错配到手上（装备跑到主手/副手的根源）。
+            // EquipmentFmt=2 标记序号格式；旧格式（getIndex）快照恢复时跳过，避免错配。
+            out.putInt("EquipmentFmt", 2);
             EquipmentSlot[] equipSlots = {
                     EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS,
                     EquipmentSlot.FEET, EquipmentSlot.BODY, EquipmentSlot.OFFHAND };
@@ -244,7 +248,7 @@ DummyRoster.resetOnlineFlags();
             for (EquipmentSlot slot : equipSlots) {
                 ItemStack stack = player.getItemBySlot(slot);
                 if (!stack.isEmpty()) {
-                    equipOut.add(new ItemStackWithSlot(slot.getIndex(), stack));
+                    equipOut.add(new ItemStackWithSlot(slot.ordinal(), stack));
                 }
             }
             CompoundTag tag = out.buildResult();
@@ -272,11 +276,14 @@ DummyRoster.resetOnlineFlags();
                     ProblemReporter.DISCARDING, player.registryAccess(), tag);
             player.getInventory().load(input.listOrEmpty("Inventory", ItemStackWithSlot.CODEC));
             player.getInventory().setSelectedSlot(input.getIntOr("SelectedItemSlot", 0));
-            // 恢复装备栏 + 副手：按槽位索引归位（旧快照无 Equipment 键时为空列表，保持现状）
-            for (ItemStackWithSlot entry : input.listOrEmpty("Equipment", ItemStackWithSlot.CODEC)) {
-                EquipmentSlot slot = slotByIndex(entry.slot());
-                if (slot != null) {
-                    player.setItemSlot(slot, entry.stack());
+            // 恢复装备栏 + 副手：按枚举序号归位。仅 EquipmentFmt=2 的序号格式快照才恢复；
+            // 旧格式（getIndex）快照没有该标记，跳过，避免索引重叠把装备错配到主/副手。
+            if (input.getIntOr("EquipmentFmt", 0) == 2) {
+                for (ItemStackWithSlot entry : input.listOrEmpty("Equipment", ItemStackWithSlot.CODEC)) {
+                    EquipmentSlot slot = slotByOrdinal(entry.slot());
+                    if (slot != null) {
+                        player.setItemSlot(slot, entry.stack());
+                    }
                 }
             }
             FakePlayerUI.LOG.info("[fakeplayerui] inventory restored for {}",
@@ -286,14 +293,10 @@ DummyRoster.resetOnlineFlags();
         }
     }
 
-    /** 按槽位索引找回装备槽（与 captureInventory 写入的 getIndex() 对应）。 */
-    private static EquipmentSlot slotByIndex(int index) {
-        for (EquipmentSlot slot : EquipmentSlot.VALUES) {
-            if (slot.getIndex() == index) {
-                return slot;
-            }
-        }
-        return null;
+    /** 按枚举序号找回装备槽（与 captureInventory 写入的 ordinal() 对应；序号唯一，不会重叠）。 */
+    private static EquipmentSlot slotByOrdinal(int ordinal) {
+        EquipmentSlot[] slots = EquipmentSlot.values();
+        return (ordinal >= 0 && ordinal < slots.length) ? slots[ordinal] : null;
     }
 
     /** 按维度标识找世界，找不到返回 null。 */
