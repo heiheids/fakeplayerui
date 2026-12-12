@@ -14,6 +14,8 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
@@ -227,6 +229,22 @@ public final class DummyPersistence {
             ListTag inv = player.getInventory().save(new ListTag());
             tag.put("Inventory", inv);
             tag.putInt("SelectedItemSlot", player.getInventory().selected);
+            // 装备栏（头/胸/腿/脚/身体）+ 副手：EntityEquipment 不在 Inventory.save 覆盖范围，
+            // 单独快照；每条 {Slot: 槽位索引, Item: 物品NBT}，只存非空槽，恢复时按索引归位。
+            ListTag equip = new ListTag();
+            EquipmentSlot[] equipSlots = {
+                    EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS,
+                    EquipmentSlot.FEET, EquipmentSlot.BODY, EquipmentSlot.OFFHAND };
+            for (EquipmentSlot slot : equipSlots) {
+                ItemStack stack = player.getItemBySlot(slot);
+                if (!stack.isEmpty()) {
+                    CompoundTag entry = new CompoundTag();
+                    entry.putInt("Slot", slot.getIndex());
+                    entry.put("Item", stack.save(player.registryAccess()));
+                    equip.add(equip.size(), entry);
+                }
+            }
+            tag.put("Equipment", equip);
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
             NbtIo.writeCompressed(tag, bos);
             return Base64.getEncoder().encodeToString(bos.toByteArray());
@@ -252,11 +270,33 @@ public final class DummyPersistence {
             player.getInventory().selected = (
                     tag.contains("SelectedItemSlot", Tag.TAG_INT)
                             ? tag.getInt("SelectedItemSlot") : 0);
+            // 恢复装备栏 + 副手：按槽位索引归位（旧快照无 Equipment 键时跳过，保持现状）
+            if (tag.contains("Equipment")) {
+                ListTag equip = tag.getList("Equipment", Tag.TAG_COMPOUND);
+                for (int i = 0; i < equip.size(); i++) {
+                    CompoundTag entry = equip.getCompound(i);
+                    EquipmentSlot slot = slotByIndex(entry.getInt("Slot"));
+                    if (slot != null) {
+                        ItemStack.parse(player.registryAccess(), entry.get("Item"))
+                                .ifPresent(stack -> player.setItemSlot(slot, stack));
+                    }
+                }
+            }
             FakePlayerUI.LOG.info("[fakeplayerui] inventory restored for {}",
                     player.getGameProfile().getName());
         } catch (Throwable t) {
             FakePlayerUI.LOG.warn("[fakeplayerui] apply inventory failed: {}", t.toString());
         }
+    }
+
+    /** 按槽位索引找回装备槽（与 captureInventory 写入的 getIndex() 对应）。 */
+    private static EquipmentSlot slotByIndex(int index) {
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            if (slot.getIndex() == index) {
+                return slot;
+            }
+        }
+        return null;
     }
 
     /** 按维度标识找世界，找不到返回 null。 */
