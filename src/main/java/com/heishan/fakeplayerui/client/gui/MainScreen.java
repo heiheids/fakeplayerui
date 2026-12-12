@@ -65,8 +65,8 @@ public final class MainScreen extends Screen {
         int rows = Math.max(1, end - start);
 
         int totalH = rows * (H + GAP) + 6 + (H + GAP) * 2;
-        // 顶部预留 50px 给标题/后端/提示三行文字，避免窗口矮时文字顶出屏幕
-        panelTop = Math.max(50, (this.height - totalH) / 2 + 10);
+        // 顶部预留 62px 给标题/后端/提示/右键提示四行文字，避免窗口矮时文字顶出屏幕
+        panelTop = Math.max(62, (this.height - totalH) / 2 + 10);
         int y = panelTop;
 
         // --- 假人行：名字 + 上/下线 + 控制 + 删除（右侧三个按钮从右往左排，互不重叠） ---
@@ -191,17 +191,19 @@ public final class MainScreen extends Screen {
                 refresh();
             });
         }
-        gfx.drawCenteredString(this.font, this.title, this.width / 2, panelTop - 44, 0xFFFFFFFF);
+        gfx.drawCenteredString(this.font, this.title, this.width / 2, panelTop - 56, 0xFFFFFFFF);
         gfx.drawCenteredString(this.font,
                 Component.translatable("key.fakeplayerui.backend")
                         .append(Component.translatable(ClientDummyCache.backendKey())),
-                this.width / 2, panelTop - 32, 0xFFA0A0A0);
+                this.width / 2, panelTop - 44, 0xFFA0A0A0);
         if (ClientDummyCache.list().isEmpty()) {
             // 空列表：只画居中的空提示，画在行区域内，避免与底部按钮重叠
             gfx.drawCenteredString(this.font, Component.translatable("key.fakeplayerui.empty"),
                     this.width / 2, panelTop + 7, 0xFFA0A0A0);
         } else {
             gfx.drawCenteredString(this.font, Component.translatable("key.fakeplayerui.hint"),
+                    this.width / 2, panelTop - 32, 0xFFA0A0A0);
+            gfx.drawCenteredString(this.font, Component.translatable("key.fakeplayerui.righthint"),
                     this.width / 2, panelTop - 20, 0xFFA0A0A0);
         }
     }

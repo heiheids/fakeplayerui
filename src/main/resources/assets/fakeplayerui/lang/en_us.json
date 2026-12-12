@@ -8,6 +8,7 @@
   "key.fakeplayerui.backend.builtin": "Built-in Replica",
   "key.fakeplayerui.backend.unknown": "Not Initialized",
   "key.fakeplayerui.hint": "Click a name or 'Control' to open the console",
+  "key.fakeplayerui.righthint": "Right-click a dummy to open its inventory and auto-fishing",
   "key.fakeplayerui.empty": "No fake players yet. Click 'Create' below",
   "key.fakeplayerui.create": "Create Dummy",
   "key.fakeplayerui.createhint": "The dummy spawns at your current position",
