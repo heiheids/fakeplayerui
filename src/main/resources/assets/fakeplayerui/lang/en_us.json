@@ -105,5 +105,10 @@
   "key.fakeplayerui.care.replace": "Auto replace tools/weapons",
   "key.fakeplayerui.stopwork": "Stop work",
   "key.fakeplayerui.dumplist": "Dummy list",
-  "key.fakeplayerui.behavior": "Behavior"
+  "key.fakeplayerui.behavior": "Behavior",
+  "key.fakeplayerui.fish.start": "Start fishing",
+  "key.fakeplayerui.fish.stop": "Stop fishing",
+  "key.fakeplayerui.fb.fish.start": "Dummy %s started fishing",
+  "key.fakeplayerui.fb.fish.stop": "Dummy %s stopped fishing",
+  "key.fakeplayerui.fb.fish.norod": "Dummy %s has no fishing rod, fishing stopped"
 }

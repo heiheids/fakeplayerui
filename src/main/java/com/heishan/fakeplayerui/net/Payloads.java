@@ -121,7 +121,9 @@ public final class Payloads {
                             int food, int maxFood, boolean running,
                             UUID entityId,
                             boolean careRestock, boolean careProtect,
-                            boolean careReplace) {
+                            boolean careReplace,
+                            /** 自动钓鱼是否开启（单按钮字样由它决定）。 */
+                            boolean fishing) {
     }
 
     public record DummyList(List<DummyInfo> dummies, String backendKey) implements CustomPacketPayload {
@@ -149,6 +151,7 @@ public final class Payloads {
                         buf.writeBoolean(d.careRestock());
                         buf.writeBoolean(d.careProtect());
                         buf.writeBoolean(d.careReplace());
+                        buf.writeBoolean(d.fishing());
                     }
                 },
                 buf -> {
@@ -161,7 +164,8 @@ public final class Payloads {
                                 buf.readFloat(), buf.readFloat(),
                                 buf.readVarInt(), buf.readVarInt(), buf.readBoolean(),
                                 buf.readBoolean() ? buf.readUUID() : null,
-                                buf.readBoolean(), buf.readBoolean(), buf.readBoolean()));
+                                buf.readBoolean(), buf.readBoolean(), buf.readBoolean(),
+                                buf.readBoolean()));
                     }
                     return new DummyList(list, backend);
                 });

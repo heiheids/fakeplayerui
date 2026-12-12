@@ -105,5 +105,10 @@
   "key.fakeplayerui.care.replace": "自动替换工具武器",
   "key.fakeplayerui.stopwork": "停止工作",
   "key.fakeplayerui.dumplist": "假人列表",
-  "key.fakeplayerui.behavior": "行为控制"
+  "key.fakeplayerui.behavior": "行为控制",
+  "key.fakeplayerui.fish.start": "开始钓鱼",
+  "key.fakeplayerui.fish.stop": "停止钓鱼",
+  "key.fakeplayerui.fb.fish.start": "假人 %s 开始钓鱼",
+  "key.fakeplayerui.fb.fish.stop": "假人 %s 停止钓鱼",
+  "key.fakeplayerui.fb.fish.norod": "假人 %s 没有鱼竿，已停止钓鱼"
 }

@@ -75,6 +75,7 @@ public final class DummyRegistry {
             // 背包会话安全网：界面还开着时把光标物品归还玩家
             DummyInvOps.close(id);
             DummyCare.forget(id);
+            DummyFishing.forget(id);
             FakePlayerUI.LOG.info("[fakeplayerui] untrack {}, registry size={}", id, STATES.size());
             Net.syncDummyList();
         }
@@ -185,6 +186,10 @@ public final class DummyRegistry {
                     backend.applyMovement(server, player, state);
                 }
                 ClickActions.tick(player, state);
+                // 自动钓鱼：独立开关，与点击动作互不干扰
+                if (state.fishing()) {
+                    DummyFishing.tick(player, state);
+                }
             } catch (Throwable t) {
                 // 铁律：诊断/驱动代码出 bug 的代价不能是玩家退出游戏
                 FakePlayerUI.LOG.warn("dummy tick error for {}: {}", id, t.toString());
