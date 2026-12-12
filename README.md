@@ -1,7 +1,7 @@
 # 假人UI / Fake Player UI
 
-Minecraft 26.3 模组：全图形化控制假人，不依赖手敲指令。版本分支：Fabric 26.3（main）/ NeoForge 26.3（neoforge）/ NeoForge 1.21.1（neoforge-1.21.1）/ Fabric 26.4（fabric-26.4）/ NeoForge 26.4（neoforge-26.4）。
-A Minecraft 26.3 mod: fully graphical fake player control, no typing commands by hand. Version branches: Fabric 26.3 (`main`) / NeoForge 26.3 (`neoforge`) / NeoForge 1.21.1 (`neoforge-1.21.1`) / Fabric 26.4 (`fabric-26.4`) / NeoForge 26.4 (`neoforge-26.4`).
+Minecraft 模组：全图形化控制假人，不依赖手敲指令。版本分支：Fabric 26.3（main）/ NeoForge 26.3（neoforge）/ NeoForge 1.21.1（neoforge-1.21.1）/ Fabric 26.4（fabric-26.4）/ NeoForge 26.4（neoforge-26.4）。
+A Minecraft mod: fully graphical fake player control, no typing commands by hand. Version branches: Fabric 26.3 (`main`) / NeoForge 26.3 (`neoforge`) / NeoForge 1.21.1 (`neoforge-1.21.1`) / Fabric 26.4 (`fabric-26.4`) / NeoForge 26.4 (`neoforge-26.4`).
 <img width="1280" height="720" alt="2026-12-08_18 09 17" src="https://github.com/user-attachments/assets/b6c2a07e-650c-4de7-9ab6-c176e49a05af" />
 <img width="1280" height="720" alt="2026-12-08_18 09 22" src="https://github.com/user-attachments/assets/6c6e7b0b-7ca0-4e96-ae6c-e690d94504eb" />
 <img width="1280" height="720" alt="2026-12-08_18 09 31" src="https://github.com/user-attachments/assets/5ba2c605-b26e-4fdd-a962-edd5067eff11" />
@@ -14,6 +14,7 @@ A Minecraft 26.3 mod: fully graphical fake player control, no typing commands by
 
 - **假人列表**：创建、上线、下线、删除假人；下线保留假人信息（坐标/视角/游戏模式），列表不消失，方便快速召回。
 - **随游戏登录**：开启后假人数据随存档保存（`saves/<世界>/fakeplayerui_dummies.json`），进游戏只自动加载标记为上线的假人。
+- **背包与装备持久化**：假人的背包、装备栏（头/胸/腿/脚/身体）与副手物品随存档保存；退出存档重进、上下线后完整恢复，不会丢失，也不会被错配到主手/副手。
 - **控制台（快捷键 J 或列表进入）**，左右两侧布局、不暂停游戏、不遮画面：
   - 左侧 TP 移动：方向选择（前/后/左/右）+ 距离（1/16 格精度，跟随原版 tp）；四正方向朝向（北/南/东/西）；左右转身 + 度数；**视线俯仰调节（抬头/低头勾选 + 度数，夹原版 [-90,90] 范围）**；维度选择（本维度/主世界/下界/末地）+ 指定坐标远程传送。
   - 右侧动作：跳跃、丢单个、丢整组、换手、传送到我身边（复制坐标+视角）、清空背包（原版抛掷方式）、左右键执行配置（勾选 + 按住/单次/间隔毫秒 + 开始/停止）、生存/创造/旁观快切、关闭、杀死假人。
@@ -30,9 +31,21 @@ A Minecraft 26.3 mod: fully graphical fake player control, no typing commands by
 ### 版本与分支
 
 - **Fabric 版**：本仓库 `main` 分支（Fabric Loader + Fabric API；Carpet 可选）。
-- **NeoForge 版**：本仓库 `neoforge` 分支（NeoForge 26.3；仅内置复刻后端，无 Carpet 路径）。- **NeoForge 1.21.1 版**：本仓库 `neoforge-1.21.1` 分支（NeoForge 21.1 / MC 1.21.1；仅内置复刻后端）。三分支源码独立、互不混合。
+- **NeoForge 版**：本仓库 `neoforge` 分支（NeoForge 26.3；仅内置复刻后端，无 Carpet 路径）。
+- **NeoForge 1.21.1 版**：本仓库 `neoforge-1.21.1` 分支（NeoForge 21.1 / MC 1.21.1；仅内置复刻后端）。
+- **Fabric 26.4 版**：本仓库 `fabric-26.4` 分支。**NeoForge 26.4 版**：本仓库 `neoforge-26.4` 分支。五分支源码独立、互不混合。
 
-### 构建产物（v0.2.1，5 个）\n\n`fakeplayerui-fabric-26.3-0.2.1.jar`、`fakeplayerui-neoforge-26.3-0.2.1.jar`、`fakeplayerui-neoforge-1.21.1-0.2.1.jar`、`fakeplayerui-fabric-26.4-0.2.1.jar`、`fakeplayerui-neoforge-26.4-0.2.1.jar`\n\n### v0.2.1 变更
+### 构建产物（v0.2.2，5 个）
+
+`fakeplayerui-fabric-26.3-0.2.2.jar`、`fakeplayerui-neoforge-26.3-0.2.2.jar`、`fakeplayerui-neoforge-1.21.1-0.2.2.jar`、`fakeplayerui-fabric-26.4-0.2.2.jar`、`fakeplayerui-neoforge-26.4-0.2.2.jar`
+
+### v0.2.2 变更
+
+- 新增背包与装备持久化：假人的背包、装备栏（头/胸/腿/脚/身体）与副手物品随存档保存，退出重进、上下线后完整恢复。
+- 修复装备被错配到主手/副手的问题：槽位标识改用枚举序号（ordinal），避免与主/副手槽索引冲突；旧格式快照自动跳过、不再错配。
+- 以上五个版本同步（Fabric 26.3/26.4、NeoForge 26.3/26.4、NeoForge 1.21.1）。
+
+### v0.2.1 变更
 
 - 召唤模式跟随召唤者当前游戏模式（创建界面不再选模式）。
 - 修复旁观模式切换落到冒险（按钮索引错位）。
@@ -40,12 +53,11 @@ A Minecraft 26.3 mod: fully graphical fake player control, no typing commands by
 - 修复关闭存档时假人在线、重进后无法点上线（花名册过期在线标志复位，五版本同步）。
 - 修复 1.21.1 版装备栏空槽底图缺材质棋盘格（改方块图集配方）。
 
-
 ### 安装
 
 1. Fabric 版：需要 Fabric Loader 与 Fabric API（按件模块：key-mapping / lifecycle-events / networking / command）；可选 Carpet、Mod Menu。
-2. NeoForge 版：需要 NeoForge 26.3（`neoforge` 分支构建）。
-3. 把对应分支构建的 `fakeplayerui-0.2.1-<loader>-<mc>.jar`（如 `fakeplayerui-0.2.1-fabric-26.3.jar`）放进 `mods/`。
+2. NeoForge 版：需要对应版本的 NeoForge（`neoforge` / `neoforge-26.4` / `neoforge-1.21.1` 分支构建）。
+3. 把对应分支构建的 `fakeplayerui-<loader>-<mc>-0.2.2.jar`（如 `fakeplayerui-fabric-26.3-0.2.2.jar`）放进 `mods/`。
 
 ### 操作
 
@@ -56,7 +68,7 @@ A Minecraft 26.3 mod: fully graphical fake player control, no typing commands by
 
 ### 从源码构建
 
-- JDK 25 + Gradle Wrapper：`./gradlew build`（Windows：`gradlew.bat build`）。
+- JDK + Gradle Wrapper：`./gradlew build`（Windows：`gradlew.bat build`）。Fabric 26.x 需 JDK 25（fabric-loom 要求），NeoForge 26.x / 1.21.1 用 JDK 21。
 - Fabric 分支编译期依赖两个第三方 jar（仅编译、不随模组分发）：把 Carpet 与 Mod Menu 的 jar 从你的 `mods/` 复制为 `libs/carpet-compile.jar`、`libs/modmenu-compile.jar`。
 - NeoForge 分支使用 ModDevGradle 插件，无需额外编译期 jar。
 - `neoforge-1.21.1` 分支：JDK 21 + NeoForge 21.1（MC 1.21.1），ModDevGradle 自动 Mojang 映射。
@@ -78,6 +90,7 @@ GPL-3.0，见 [LICENSE](LICENSE)。
 
 - **Dummy list**: create / online / offline / delete dummies. Offline keeps the dummy record (position, rotation, game mode) in the list for quick re-summon.
 - **Auto-login on world start**: with the toggle on, dummy data is saved into the world folder (`saves/<world>/fakeplayerui_dummies.json`) and only entries marked online are respawned automatically.
+- **Inventory & equipment persistence**: the dummy's inventory, equipment slots (head / chest / legs / feet / body) and off-hand are saved with the world; after re-entering a world or toggling online/offline they are fully restored — never lost, and never mis-assigned to the main hand / off-hand.
 - **Control screen (key J or from the list)**, side-by-side layout, never pauses the game, no overlay:
   - Left: TP movement (direction select + distance at 1/16-block tp precision); face north/south/east/west; turn left/right by degrees; **view pitch adjustment (look up / look down select + degrees, clamped to the vanilla [-90,90] range)**; dimension pick (same/overworld/nether/end) plus exact-coordinate teleport.
   - Right: jump, drop one, drop stack, swap hands, teleport-to-me (copies position + look), clear inventory (vanilla throw), left/right click execution (enable checkboxes + hold/once/interval-ms + start/stop), survival/creative/spectator quick switch, close, kill dummy.
@@ -94,9 +107,21 @@ GPL-3.0，见 [LICENSE](LICENSE)。
 ### Versions and branches
 
 - **Fabric build**: `main` branch of this repo (Fabric Loader + Fabric API; Carpet optional).
-- **NeoForge build**: `neoforge` branch of this repo (NeoForge 26.3; builtin replica backend only, no Carpet path). - **NeoForge 1.21.1 build**: `neoforge-1.21.1` branch (NeoForge 21.1 / MC 1.21.1; builtin replica backend only). The three branches are independent sources, never mixed.
+- **NeoForge build**: `neoforge` branch of this repo (NeoForge 26.3; builtin replica backend only, no Carpet path).
+- **NeoForge 1.21.1 build**: `neoforge-1.21.1` branch (NeoForge 21.1 / MC 1.21.1; builtin replica backend only).
+- **Fabric 26.4 build**: `fabric-26.4` branch. **NeoForge 26.4 build**: `neoforge-26.4` branch. The five branches are independent sources, never mixed.
 
-### Builds (v0.2.1, five)\n\n`fakeplayerui-fabric-26.3-0.2.1.jar`, `fakeplayerui-neoforge-26.3-0.2.1.jar`, `fakeplayerui-neoforge-1.21.1-0.2.1.jar`, `fakeplayerui-fabric-26.4-0.2.1.jar`, `fakeplayerui-neoforge-26.4-0.2.1.jar`\n\n### v0.2.1 changelog
+### Builds (v0.2.2, five)
+
+`fakeplayerui-fabric-26.3-0.2.2.jar`, `fakeplayerui-neoforge-26.3-0.2.2.jar`, `fakeplayerui-neoforge-1.21.1-0.2.2.jar`, `fakeplayerui-fabric-26.4-0.2.2.jar`, `fakeplayerui-neoforge-26.4-0.2.2.jar`
+
+### v0.2.2 changelog
+
+- Added inventory & equipment persistence: a dummy's inventory, equipment slots (head / chest / legs / feet / body) and off-hand are saved with the world and fully restored after re-entering or toggling online/offline.
+- Fixed equipment being mis-assigned to the main hand / off-hand: slot identity now uses the enum ordinal, avoiding a collision with the hand slots; old-format snapshots are skipped instead of mis-assigned.
+- Applied to all five builds (Fabric 26.3/26.4, NeoForge 26.3/26.4, NeoForge 1.21.1).
+
+### v0.2.1 changelog
 
 - Summon mode follows the summoner's current game mode (the create screen no longer picks a mode).
 - Fixed spectator mode switching falling to adventure (button index mismatch).
@@ -104,12 +129,11 @@ GPL-3.0，见 [LICENSE](LICENSE)。
 - Fixed dummies being unspawnable after closing a world while they were online (stale roster online flags are now reset; applied to all five builds).
 - Fixed missing-texture checkerboard on empty equipment slots in the 1.21.1 build (block-atlas recipe).
 
-
 ### Install
 
 1. Fabric build: requires Fabric Loader and Fabric API (per-module: key-mapping / lifecycle-events / networking / command); optional Carpet and Mod Menu.
-2. NeoForge build: requires NeoForge 26.3 (build from the `neoforge` branch).
-3. Drop the `fakeplayerui-0.2.0.jar` built from the matching branch into `mods/`.
+2. NeoForge build: requires the matching NeoForge (built from the `neoforge` / `neoforge-26.4` / `neoforge-1.21.1` branch).
+3. Drop the `fakeplayerui-<loader>-<mc>-0.2.2.jar` built from the matching branch (e.g. `fakeplayerui-fabric-26.3-0.2.2.jar`) into `mods/`.
 
 ### Usage
 
@@ -120,7 +144,7 @@ GPL-3.0，见 [LICENSE](LICENSE)。
 
 ### Build from source
 
-- JDK 25 + Gradle Wrapper: `./gradlew build` (Windows: `gradlew.bat build`).
+- JDK + Gradle Wrapper: `./gradlew build` (Windows: `gradlew.bat build`). Fabric 26.x needs JDK 25 (fabric-loom requirement); NeoForge 26.x / 1.21.1 use JDK 21.
 - The Fabric branch needs two compile-only third-party jars (not shipped with the mod): copy Carpet and Mod Menu jars from your `mods/` folder to `libs/carpet-compile.jar` and `libs/modmenu-compile.jar`.
 - The NeoForge branch uses the ModDevGradle plugin and needs no extra compile-time jars.
 - The `neoforge-1.21.1` branch: JDK 21 + NeoForge 21.1 (MC 1.21.1); ModDevGradle applies Mojang mappings automatically.
