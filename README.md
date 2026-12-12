@@ -35,9 +35,14 @@ A Minecraft mod: fully graphical fake player control, no typing commands by hand
 - **NeoForge 1.21.1 版**：本仓库 `neoforge-1.21.1` 分支（NeoForge 21.1 / MC 1.21.1；仅内置复刻后端）。
 - **Fabric 26.4 版**：本仓库 `fabric-26.4` 分支。**NeoForge 26.4 版**：本仓库 `neoforge-26.4` 分支。五分支源码独立、互不混合。
 
-### 构建产物（v0.2.2，5 个）
+### 构建产物（v0.2.3，5 个）
 
-`fakeplayerui-fabric-26.3-0.2.2.jar`、`fakeplayerui-neoforge-26.3-0.2.2.jar`、`fakeplayerui-neoforge-1.21.1-0.2.2.jar`、`fakeplayerui-fabric-26.4-0.2.2.jar`、`fakeplayerui-neoforge-26.4-0.2.2.jar`
+`fakeplayerui-fabric-26.3-0.2.3.jar`、`fakeplayerui-neoforge-26.3-0.2.3.jar`、`fakeplayerui-neoforge-1.21.1-0.2.3.jar`、`fakeplayerui-fabric-26.4-0.2.3.jar`、`fakeplayerui-neoforge-26.4-0.2.3.jar`
+
+### v0.2.3 变更
+
+- 假人列表顶部新增一行提示：右键假人可以打开它的背包并设置自动钓鱼。
+- 五个版本同步（Fabric 26.3/26.4、NeoForge 26.3/26.4、NeoForge 1.21.1）。
 
 ### v0.2.2 变更
 
@@ -57,7 +62,7 @@ A Minecraft mod: fully graphical fake player control, no typing commands by hand
 
 1. Fabric 版：需要 Fabric Loader 与 Fabric API（按件模块：key-mapping / lifecycle-events / networking / command）；可选 Carpet、Mod Menu。
 2. NeoForge 版：需要对应版本的 NeoForge（`neoforge` / `neoforge-26.4` / `neoforge-1.21.1` 分支构建）。
-3. 把对应分支构建的 `fakeplayerui-<loader>-<mc>-0.2.2.jar`（如 `fakeplayerui-fabric-26.3-0.2.2.jar`）放进 `mods/`。
+3. 把对应分支构建的 `fakeplayerui-<loader>-<mc>-0.2.3.jar`（如 `fakeplayerui-fabric-26.3-0.2.3.jar`）放进 `mods/`。
 
 ### 操作
 
@@ -111,9 +116,14 @@ GPL-3.0，见 [LICENSE](LICENSE)。
 - **NeoForge 1.21.1 build**: `neoforge-1.21.1` branch (NeoForge 21.1 / MC 1.21.1; builtin replica backend only).
 - **Fabric 26.4 build**: `fabric-26.4` branch. **NeoForge 26.4 build**: `neoforge-26.4` branch. The five branches are independent sources, never mixed.
 
-### Builds (v0.2.2, five)
+### Builds (v0.2.3, five)
 
-`fakeplayerui-fabric-26.3-0.2.2.jar`, `fakeplayerui-neoforge-26.3-0.2.2.jar`, `fakeplayerui-neoforge-1.21.1-0.2.2.jar`, `fakeplayerui-fabric-26.4-0.2.2.jar`, `fakeplayerui-neoforge-26.4-0.2.2.jar`
+`fakeplayerui-fabric-26.3-0.2.3.jar`, `fakeplayerui-neoforge-26.3-0.2.3.jar`, `fakeplayerui-neoforge-1.21.1-0.2.3.jar`, `fakeplayerui-fabric-26.4-0.2.3.jar`, `fakeplayerui-neoforge-26.4-0.2.3.jar`
+
+### v0.2.3 changelog
+
+- Added a hint line at the top of the dummy list: right-click a dummy to open its inventory and set up auto-fishing.
+- Applied to all five builds (Fabric 26.3/26.4, NeoForge 26.3/26.4, NeoForge 1.21.1).
 
 ### v0.2.2 changelog
 
@@ -133,7 +143,7 @@ GPL-3.0，见 [LICENSE](LICENSE)。
 
 1. Fabric build: requires Fabric Loader and Fabric API (per-module: key-mapping / lifecycle-events / networking / command); optional Carpet and Mod Menu.
 2. NeoForge build: requires the matching NeoForge (built from the `neoforge` / `neoforge-26.4` / `neoforge-1.21.1` branch).
-3. Drop the `fakeplayerui-<loader>-<mc>-0.2.2.jar` built from the matching branch (e.g. `fakeplayerui-fabric-26.3-0.2.2.jar`) into `mods/`.
+3. Drop the `fakeplayerui-<loader>-<mc>-0.2.3.jar` built from the matching branch (e.g. `fakeplayerui-fabric-26.3-0.2.3.jar`) into `mods/`.
 
 ### Usage
 
