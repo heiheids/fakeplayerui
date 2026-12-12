@@ -40,8 +40,12 @@ public final class DummyFishing {
     /** 每个假人的运行期数据（收竿后清理，不参与存档）。 */
     private static final Map<UUID, Runtime> RUNTIMES = new ConcurrentHashMap<>();
 
-    /** {@link FishingHook#biting} 的反射句柄（一次查找，失败后走动作回退）。 */
-    private static final Field BITING = findBiting();
+    /**
+     * 反射句柄：{@code nibble}（服务端咬钩计数，主判据）与 {@code biting}
+     * （客户端同步字段，仅回退）。26.x 本体不混淆，字段名稳定。
+     */
+    private static final Field NIBBLE = findField("nibble");
+    private static final Field BITING = findField("biting");
 
     private DummyFishing() {
     }
@@ -177,30 +181,42 @@ public final class DummyFishing {
 
     // ================= 咬钩判定 =================
 
-    /**
-     * 查找 {@link FishingHook} 的咬钩标志字段。
-     * 26.x 本体不混淆，字段名稳定为 {@code biting}；查找失败时退回动作判定。
-     */
-    private static Field findBiting() {
+    /** 按名查找 {@link FishingHook} 字段（反射）；失败返回 null（各判据自行回退）。 */
+    private static Field findField(String name) {
         try {
-            Field f = FishingHook.class.getDeclaredField("biting");
+            Field f = FishingHook.class.getDeclaredField(name);
             f.setAccessible(true);
             return f;
         } catch (Throwable t) {
             FakePlayerUI.LOG.warn(
-                    "[fakeplayerui] fishing bite field unavailable, use motion fallback: {}",
-                    t.toString());
+                    "[fakeplayerui] fishing field unavailable ({}), use fallback: {}",
+                    name, t.toString());
             return null;
         }
     }
 
-    /** 浮标是否正在咬钩。 */
+    /**
+     * 浮标是否正在咬钩。
+     *
+     * <p>主判据为 {@code nibble > 0}：这是服务端权威的咬钩计数，{@code nibble}
+     * 在鱼咬钩时被设为 20~40 并逐刻递减，且 {@link FishingHook#retrieve} 正是以
+     * {@code nibble > 0} 决定生成战利品（并据此消耗鱼竿耐久）。而 {@code biting}
+     * 字段只在客户端 {@code onSyncedDataUpdated} 回调里赋值，专用服务端上恒为
+     * false，故仅作回退；最后再回退到浮标下沉速度。
+     */
     private static boolean isBiting(FishingHook hook) {
+        if (NIBBLE != null) {
+            try {
+                return NIBBLE.getInt(hook) > 0;
+            } catch (Throwable ignored) {
+                // 落到 biting / 动作回退
+            }
+        }
         if (BITING != null) {
             try {
                 return BITING.getBoolean(hook);
             } catch (Throwable ignored) {
-                // 落到下面的动作回退
+                // 落到动作回退
             }
         }
         // 回退：咬钩瞬间原版给浮标一个明显的下沉速度
