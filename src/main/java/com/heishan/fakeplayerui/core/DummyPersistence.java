@@ -230,7 +230,11 @@ public final class DummyPersistence {
             tag.put("Inventory", inv);
             tag.putInt("SelectedItemSlot", player.getInventory().selected);
             // 装备栏（头/胸/腿/脚/身体）+ 副手：EntityEquipment 不在 Inventory.save 覆盖范围，
-            // 单独快照；每条 {Slot: 槽位索引, Item: 物品NBT}，只存非空槽，恢复时按索引归位。
+            // 单独快照；每条 {Slot: 槽位序号, Item: 物品NBT}，只存非空槽，恢复时按序号归位。
+            // 序号用 EquipmentSlot.ordinal()：枚举内唯一且稳定。不能用 getIndex()——它与
+            // 主/副手槽的索引存在重叠，会把护甲错配到手上（装备跑到主手/副手的根源）。
+            // EquipmentFmt=2 标记序号格式；旧格式（getIndex）快照恢复时跳过，避免错配。
+            tag.putInt("EquipmentFmt", 2);
             ListTag equip = new ListTag();
             EquipmentSlot[] equipSlots = {
                     EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS,
@@ -239,7 +243,7 @@ public final class DummyPersistence {
                 ItemStack stack = player.getItemBySlot(slot);
                 if (!stack.isEmpty()) {
                     CompoundTag entry = new CompoundTag();
-                    entry.putInt("Slot", slot.getIndex());
+                    entry.putInt("Slot", slot.ordinal());
                     entry.put("Item", stack.save(player.registryAccess()));
                     equip.add(equip.size(), entry);
                 }
@@ -270,12 +274,14 @@ public final class DummyPersistence {
             player.getInventory().selected = (
                     tag.contains("SelectedItemSlot", Tag.TAG_INT)
                             ? tag.getInt("SelectedItemSlot") : 0);
-            // 恢复装备栏 + 副手：按槽位索引归位（旧快照无 Equipment 键时跳过，保持现状）
-            if (tag.contains("Equipment")) {
+            // 恢复装备栏 + 副手：按枚举序号归位。仅 EquipmentFmt=2 的序号格式快照才恢复；
+            // 旧格式（getIndex）快照没有该标记，跳过，避免索引重叠把装备错配到主/副手。
+            if (tag.contains("EquipmentFmt", Tag.TAG_INT)
+                    && tag.getInt("EquipmentFmt") == 2 && tag.contains("Equipment")) {
                 ListTag equip = tag.getList("Equipment", Tag.TAG_COMPOUND);
                 for (int i = 0; i < equip.size(); i++) {
                     CompoundTag entry = equip.getCompound(i);
-                    EquipmentSlot slot = slotByIndex(entry.getInt("Slot"));
+                    EquipmentSlot slot = slotByOrdinal(entry.getInt("Slot"));
                     if (slot != null) {
                         ItemStack.parse(player.registryAccess(), entry.get("Item"))
                                 .ifPresent(stack -> player.setItemSlot(slot, stack));
@@ -289,14 +295,10 @@ public final class DummyPersistence {
         }
     }
 
-    /** 按槽位索引找回装备槽（与 captureInventory 写入的 getIndex() 对应）。 */
-    private static EquipmentSlot slotByIndex(int index) {
-        for (EquipmentSlot slot : EquipmentSlot.values()) {
-            if (slot.getIndex() == index) {
-                return slot;
-            }
-        }
-        return null;
+    /** 按枚举序号找回装备槽（与 captureInventory 写入的 ordinal() 对应；序号唯一，不会重叠）。 */
+    private static EquipmentSlot slotByOrdinal(int ordinal) {
+        EquipmentSlot[] slots = EquipmentSlot.values();
+        return (ordinal >= 0 && ordinal < slots.length) ? slots[ordinal] : null;
     }
 
     /** 按维度标识找世界，找不到返回 null。 */
