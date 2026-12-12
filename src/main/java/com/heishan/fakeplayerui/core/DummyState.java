@@ -99,6 +99,17 @@ public final class DummyState {
         this.executorId = v;
     }
 
+    /** 自动钓鱼开关（服务端权威，运行期状态，不落盘）。 */
+    private boolean fishing;
+
+    public boolean fishing() {
+        return fishing;
+    }
+
+    public void setFishing(boolean v) {
+        this.fishing = v;
+    }
+
     public boolean leftOn() {
         return leftOn;
     }
