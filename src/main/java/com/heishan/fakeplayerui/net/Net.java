@@ -4,6 +4,7 @@ import com.heishan.fakeplayerui.FakePlayerUI;
 import com.heishan.fakeplayerui.core.BackendDetector;
 import com.heishan.fakeplayerui.core.ClickActions;
 import com.heishan.fakeplayerui.core.DummyActions;
+import com.heishan.fakeplayerui.core.DummyFishing;
 import com.heishan.fakeplayerui.core.DummyInvOps;
 import com.heishan.fakeplayerui.core.DummyPersistence;
 import com.heishan.fakeplayerui.core.DummyRoster;
@@ -74,6 +75,8 @@ public final class Net {
     public static final int ACT_KILL = 17;
     /** 相对俯仰（arg = 带符号度数，抬头为负、低头为正，服务端夹到 [-90,90]）。 */
     public static final int ACT_PITCH_BY = 18;
+    /** 自动钓鱼开关（单按钮切换，服务端权威）。 */
+    public static final int ACT_FISH_TOGGLE = 19;
 
     private Net() {
     }
@@ -326,6 +329,14 @@ public final class Net {
                     syncDummyList();
                 }
             }
+            case ACT_FISH_TOGGLE -> {
+                // 自动钓鱼开关：单按钮切换，全部逻辑在服务端
+                if (state != null) {
+                    DummyFishing.toggle(dummy, state);
+                    // 立即同步：按钮字样即时切换
+                    syncDummyList();
+                }
+            }
             case ACT_FACE -> {
                 DummyActions.faceYaw(dummy, (float) payload.arg());
                 fb(ctx, "key.fakeplayerui.fb.face", dummy.getGameProfile().name());
@@ -464,7 +475,7 @@ public final class Net {
         if (!e.online || player == null) {
             return new DummyInfo(e.id, e.name, e.dimension, e.gamemode, false,
                     0.0F, 0.0F, 0, 0, false, e.entityId,
-                    e.careRestock, e.careProtect, e.careReplace);
+                    e.careRestock, e.careProtect, e.careReplace, false);
         }
         DummyState state = DummyRegistry.get(player.getUUID());
         var foodData = player.getFoodData();
@@ -473,7 +484,8 @@ public final class Net {
                 player.getHealth(), player.getMaxHealth(),
                 foodData.getFoodLevel(), MAX_FOOD_LEVEL,
                 state != null && state.clickRunning(), e.entityId,
-                e.careRestock, e.careProtect, e.careReplace);
+                e.careRestock, e.careProtect, e.careReplace,
+                state != null && state.fishing());
     }
 
 

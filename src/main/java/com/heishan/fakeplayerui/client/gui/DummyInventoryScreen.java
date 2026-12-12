@@ -44,6 +44,10 @@ public final class DummyInventoryScreen extends Screen {
     private int closeY;
     private static final int CLOSE_W = 34;
     private static final int CLOSE_H = 16;
+    /** 右上角自动钓鱼开关（单按钮：未开显示「开始钓鱼」，开启后显示「停止钓鱼」）。 */
+    private int fishX;
+    private static final int FISH_Y = 8;
+    private static final int FISH_W = 68;
     /** 顶部按钮排：假人列表 / 行为控制 / 停止工作（自绘 + 命中测试）。 */
     private int stopX = 128;
     private int stopY = 8;
@@ -130,6 +134,8 @@ public final class DummyInventoryScreen extends Screen {
         // 副手格右侧的关闭按钮（自绘 + 命中测试：widget 层会被面板底盖住）
         closeX = eqX + eqN * SLOT + 6;
         closeY = y + 1;
+        // 钓鱼开关固定在屏幕右上角（与左侧列表/控制/停止工作排同一行）
+        fishX = this.width - FISH_W - 8;
         y += SLOT + 8;
 
         // 假人主背包 3x9
@@ -189,6 +195,9 @@ public final class DummyInventoryScreen extends Screen {
         } else if (overAt(mouseX, mouseY, stopX, stopY, STOP_W)) {
             hoverX = stopX;
             hoverY = stopY;
+        } else if (overAt(mouseX, mouseY, fishX, FISH_Y, FISH_W)) {
+            hoverX = fishX;
+            hoverY = FISH_Y;
         } else if (overAt(mouseX, mouseY, closeX, closeY, CLOSE_W)) {
             hoverX = closeX;
             hoverY = closeY;
@@ -210,6 +219,10 @@ public final class DummyInventoryScreen extends Screen {
         drawTopButton(gfx, stopX, stopY, "key.fakeplayerui.stopwork", STOP_W);
         // 关闭按钮（副手格右侧）
         drawTopButton(gfx, closeX, closeY, "key.fakeplayerui.closegame", CLOSE_W);
+        // 右上角钓鱼开关：字样随服务端实时状态切换
+        drawTopButton(gfx, fishX, FISH_Y, fishingLive()
+                ? "key.fakeplayerui.fish.stop"
+                : "key.fakeplayerui.fish.start", FISH_W);
         // 玩家背包分区标签
         gfx.text(this.font, Component.translatable("key.fakeplayerui.inv.player"),
                 panelX + 8, playerLabelY, 0xC0C0C0);
@@ -319,6 +332,13 @@ public final class DummyInventoryScreen extends Screen {
                     com.heishan.fakeplayerui.net.Net.ACT_CLICK_STOP, 0);
             return true;
         }
+        // 钓鱼开关命中：切换自动钓鱼（服务端权威，字样由同步状态决定）
+        if (overAt((int) event.x(), (int) event.y(), fishX, FISH_Y, FISH_W)) {
+            flashAt(fishX, FISH_Y);
+            DummySend.action(dummy.id(),
+                    com.heishan.fakeplayerui.net.Net.ACT_FISH_TOGGLE, 0);
+            return true;
+        }
         // 关闭按钮命中：关屏（onClose 负责归还光标物品）
         if (overAt((int) event.x(), (int) event.y(), closeX, closeY, CLOSE_W)) {
             flashAt(closeX, closeY);
@@ -422,6 +442,17 @@ public final class DummyInventoryScreen extends Screen {
             }
         }
         pendingClose = true;
+    }
+
+    /** 实时钓鱼状态（来自服务端同步的假人列表；点击后立即刷新按钮字样）。 */
+    private boolean fishingLive() {
+        for (DummyInfo info : ClientDummyCache.list()) {
+            if (info.entityId() != null && info.entityId().equals(entityId)
+                    && info.online()) {
+                return info.fishing();
+            }
+        }
+        return false;
     }
 
     private Cell cellAt(double x, double y) {
