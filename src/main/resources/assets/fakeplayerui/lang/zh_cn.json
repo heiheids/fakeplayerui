@@ -8,6 +8,7 @@
   "key.fakeplayerui.backend.builtin": "内置复刻",
   "key.fakeplayerui.backend.unknown": "未初始化",
   "key.fakeplayerui.hint": "点名字或「控制」进入控制台",
+  "key.fakeplayerui.righthint": "右键假人可以打开他的背包并设置自动钓鱼",
   "key.fakeplayerui.empty": "还没有假人，点击下方「创建假人」",
   "key.fakeplayerui.create": "创建假人",
   "key.fakeplayerui.createhint": "假人将生成在你当前所在位置",
