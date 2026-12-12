@@ -14,10 +14,13 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.ItemStackWithSlot;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 
 import java.io.ByteArrayInputStream;
@@ -231,6 +234,19 @@ DummyRoster.resetOnlineFlags();
                     ProblemReporter.DISCARDING, player.registryAccess());
             player.getInventory().save(out.list("Inventory", ItemStackWithSlot.CODEC));
             out.putInt("SelectedItemSlot", player.getInventory().getSelectedSlot());
+            // 装备栏（头/胸/腿/脚/身体）+ 副手：EntityEquipment 不在 Inventory.save 覆盖范围，
+            // 单独快照；用 ItemStackWithSlot（槽位索引 + 物品）只存非空槽，恢复时按索引归位。
+            EquipmentSlot[] equipSlots = {
+                    EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS,
+                    EquipmentSlot.FEET, EquipmentSlot.BODY, EquipmentSlot.OFFHAND };
+            ValueOutput.TypedOutputList<ItemStackWithSlot> equipOut =
+                    out.list("Equipment", ItemStackWithSlot.CODEC);
+            for (EquipmentSlot slot : equipSlots) {
+                ItemStack stack = player.getItemBySlot(slot);
+                if (!stack.isEmpty()) {
+                    equipOut.add(new ItemStackWithSlot(slot.getIndex(), stack));
+                }
+            }
             CompoundTag tag = out.buildResult();
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
             NbtIo.writeCompressed(tag, bos);
@@ -256,11 +272,28 @@ DummyRoster.resetOnlineFlags();
                     ProblemReporter.DISCARDING, player.registryAccess(), tag);
             player.getInventory().load(input.listOrEmpty("Inventory", ItemStackWithSlot.CODEC));
             player.getInventory().setSelectedSlot(input.getIntOr("SelectedItemSlot", 0));
+            // 恢复装备栏 + 副手：按槽位索引归位（旧快照无 Equipment 键时为空列表，保持现状）
+            for (ItemStackWithSlot entry : input.listOrEmpty("Equipment", ItemStackWithSlot.CODEC)) {
+                EquipmentSlot slot = slotByIndex(entry.slot());
+                if (slot != null) {
+                    player.setItemSlot(slot, entry.stack());
+                }
+            }
             FakePlayerUI.LOG.info("[fakeplayerui] inventory restored for {}",
                     player.getGameProfile().name());
         } catch (Throwable t) {
             FakePlayerUI.LOG.warn("[fakeplayerui] apply inventory failed: {}", t.toString());
         }
+    }
+
+    /** 按槽位索引找回装备槽（与 captureInventory 写入的 getIndex() 对应）。 */
+    private static EquipmentSlot slotByIndex(int index) {
+        for (EquipmentSlot slot : EquipmentSlot.VALUES) {
+            if (slot.getIndex() == index) {
+                return slot;
+            }
+        }
+        return null;
     }
 
     /** 按维度标识找世界，找不到返回 null。 */
